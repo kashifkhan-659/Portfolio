@@ -1,5 +1,5 @@
 // How everything in the kingdom looks: an ink drawing on parchment until the paint arrives, then coloured and lit.
-import { Color, DoubleSide, FrontSide, LineBasicMaterial, MeshLambertMaterial, ShaderChunk, ShaderMaterial, Vector3, Vector4, type IUniform, type Material, type Texture } from 'three'
+import { Color, DoubleSide, LineBasicMaterial, MeshLambertMaterial, ShaderChunk, ShaderMaterial, Vector3, Vector4, type IUniform, type Material, type Texture } from 'three'
 
 /** Values that every material shares. */
 export const shared = {
@@ -36,6 +36,7 @@ vec2 wash() {
 `
 const AIR = /* glsl */`
 uniform vec4 uHaze;
+// Far things fade into the air, and low ones into the mist. Worked out per pixel, because graphics chips in laptops are short of time for points.
 float haze() {
   float far = max(-vPlace.z - 3., 0.);
   return 1. - exp(-far * .016 * uHaze.a) * (1. - .4 * uHaze.a * smoothstep(3.5, -1.5, vPlace.y) * smoothstep(15., 32., far));
@@ -85,31 +86,53 @@ type Options = {
   road?: Color
   /** Pen strokes per unit, for the drawn version. */
   strokes?: number
-  /** Soft shading instead of facets. */
+  /** Soft shading instead of facets. Only for shapes with normals; the others must not have any. */
   round?: boolean
-  /** Extra lines for the vertex shader, to make things sway. */
-  sway?: string
-  thin?: boolean
+  /** Moves in the wind. */
+  sway?: keyof typeof SWAYS
 }
-/** Painted things: the colour sits in the model's points, with the soft shade of corners as its fourth number. */
-export const painted = ({ tint = new Color(1, 1, 1), road, strokes = 6, round = false, sway = '', thin = false }: Options = {}) => {
-  const material = new MeshLambertMaterial({ vertexColors: true, flatShading: !round, side: thin ? DoubleSide : FrontSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })
-  material.name = `painted ${round} ${thin} ${!!road} ${sway}`
-  return patch(material, { uTint: { value: tint }, uRoad: { value: road }, uStrokes: { value: strokes } }, (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmap_pars_fragment>', SHADOWS)
-    if (sway) shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + sway)
+const SWAYS = { none: 0, grass: 1, flag: 2, banner: 3 }
+const SWAY = /* glsl */`
+#include <begin_vertex>
+if (uSway > .5) {
+  #ifdef USE_INSTANCING
+    vec3 root = instanceMatrix[3].xyz;
+  #else
+    vec3 root = vec3(0.);
+  #endif
+  if (uSway < 1.5) transformed.x += sin(uTime * 1.9 + root.x * 1.7 + root.z) * .16 * position.y;
+  else if (uSway < 2.5) {
+    transformed.y += (sin(uTime * 4.6 - position.x * 5.5 + root.x * 3.) * .09 - .05) * position.x;
+    transformed.z += sin(uTime * 3.9 - position.x * 4.2 + root.x) * .16 * position.x;
+  } else {
+    transformed.x -= sin(uTime * 1.1 - position.y * 1.7) * .03 * position.y;
+    transformed.z -= sin(uTime * 1.6 - position.y * 2.4) * .05 * position.y;
+  }
+}
+`
+/**
+ * Painted things: the colour sits in the model's points, with the soft shade of corners as its fourth number.
+ * Everything uses the same program with other settings, because a browser needs a while to prepare each program.
+ */
+export const painted = ({ tint = new Color(1, 1, 1), road, strokes = 6, round = false, sway = 'none' }: Options = {}) => {
+  const material = new MeshLambertMaterial({ vertexColors: true, flatShading: !round, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })
+  material.name = 'painted'
+  return patch(material, { uTint: { value: tint }, uRoad: { value: road ?? tint }, uLand: { value: Number(!!road) }, uStrokes: { value: strokes }, uSway: { value: SWAYS[sway] } }, (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('void main() {', 'uniform float uSway;\nvoid main() {').replace('#include <begin_vertex>', SWAY)
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', `${WASH}${AIR}${DRAWN}uniform vec3 uTint, uRoad; uniform float uStrokes, uSun, uGlow;\nvoid main() {`)
+      .replace('#include <shadowmap_pars_fragment>', SHADOWS)
+      .replace('void main() {', `${WASH}${AIR}${DRAWN}uniform vec3 uTint, uRoad; uniform float uLand, uStrokes, uSun, uGlow;\nvoid main() {`)
       .replace('#include <color_fragment>', `
-        vec3 own = ${road ? 'vColor.r * vColor.r * mix(uTint, uRoad, vColor.g)' : 'vColor.rgb * vColor.rgb * uTint'}; // stored as square roots
+        vec3 own = uLand > .5 ? vColor.r * vColor.r * mix(uTint, uRoad, vColor.g) : vColor.rgb * vColor.rgb * uTint; // stored as square roots
         float corner = min(vColor.a / .9, 1.), glows = step(.95, vColor.a);
         diffuseColor.rgb = vec3(1.);`)
       .replace('#include <opaque_fragment>', `
-        vec3 facing = inverseTransformDirection(normal, viewMatrix), direct = reflectedLight.directDiffuse;
+        vec3 direct = reflectedLight.directDiffuse;
         float far = haze();
         vec3 colour = mix(own * mix(direct + reflectedLight.indirectDiffuse * corner, vec3(uGlow), glows), uHaze.rgb, far);
         vec2 wet = wash();
         if (wet.x < 1.) {
+          vec3 facing = inverseTransformDirection(normal, viewMatrix);
           float light = max(glows, .42 * corner * (.8 + .2 * facing.y) + .58 * min(1., (direct.r + direct.g + direct.b) / (3. * uSun)));
           colour = mix(drawn(own, light, facing, uStrokes, far), colour, wet.x);
         }
@@ -117,9 +140,9 @@ export const painted = ({ tint = new Color(1, 1, 1), road, strokes = 6, round = 
   })
 }
 
-/** The lines of the pen. They vanish under the paint. */
-export const pen = () => {
-  const material = new LineBasicMaterial({ color: '#8A7758' })
+/** The lines of the pen. They vanish under the paint. Used unseen, it still throws a shadow. */
+export const pen = (seen = true) => {
+  const material = new LineBasicMaterial({ color: '#8A7758', side: DoubleSide, colorWrite: seen, depthWrite: seen })
   material.name = 'pen'
   return patch(material, {}, (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace('void main() {', `${WASH}${AIR}\nvoid main() {\n  if (wash().x > .5) discard;`)
@@ -148,16 +171,17 @@ export const skin = (map: Texture) => {
 /** A flat picture that stands in the kingdom like a paper cut-out. \`coloured\` 1 appears with the paint, 0 is wiped away by it. */
 export const cutout = (map: Texture, coloured: number, light = false) => {
   const material = new ShaderMaterial({
-    uniforms: { ...shared, uPicture: { value: map }, uColoured: { value: coloured }, uStrength: { value: 1 } },
+    uniforms: { ...shared, uPicture: { value: map }, uColoured: { value: coloured }, uStrength: { value: 1 }, uLight: { value: Number(light) } },
     vertexShader: 'varying vec2 vUv; varying vec3 vPlace; void main() { vUv = uv; vec4 at = modelMatrix * vec4(position, 1.); vPlace = at.xyz; gl_Position = projectionMatrix * viewMatrix * at; }',
     fragmentShader: `${WASH}
-      uniform sampler2D uPicture; uniform float uColoured, uStrength; varying vec2 vUv;
+      uniform sampler2D uPicture; uniform float uColoured, uStrength, uLight; varying vec2 vUv;
       void main() {
         vec4 c = texture2D(uPicture, vUv);
         vec2 wet = wash();
         c *= mix(1. - wet.x, wet.x * (1. - wet.y), uColoured) * uStrength;
         if (c.a < .004) discard;
-        gl_FragColor = linearToOutputTexel(vec4(c.rgb / c.a, 1.)) * ${light ? 'vec4(c.a, c.a, c.a, 0.)' : 'c.a'};
+        gl_FragColor = linearToOutputTexel(vec4(c.rgb / c.a, 1.)) * c.a;
+        gl_FragColor.a *= 1. - uLight; // light adds to what is behind it
       }`,
     transparent: true, depthWrite: false, premultipliedAlpha: true,
   })

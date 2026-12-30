@@ -255,7 +255,7 @@ class Blocks:
         self.colours += [k * tint for k in c]
         self.glows += [glow] * len(faces)
         p = np.array([tuple(self.verts[i]) for i in range(n, len(self.verts))])
-        self.quiet += [len(faces) and np.sort(np.ptp(p, axis=0))[1] < .3] * len(faces)  # too small to throw a shadow anyone would miss
+        self.quiet += [len(faces) and np.sort(np.ptp(p, axis=0))[1] < .42] * len(faces)  # too small to throw a shadow anyone would miss
 
     def spot(self, kind, x, y, z, **more):
         """A place the game needs to know, such as where a flag hangs."""

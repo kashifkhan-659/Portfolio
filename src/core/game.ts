@@ -132,12 +132,12 @@ export const createGame = async (onClose: (entry: string) => void) => {
   // nobody sees the game, and never has so few pixels that it looks blurred.
   const best = stage.sharpness
   const sharpen = (ms: number) => {
-    if (ms > 12) world.lighten()
+    if (ms > 9.5) world.lighten()
     let next = Math.max(1, best / 1.5, stage.sharpness * Math.sqrt(8 / ms))
     if (next > best * 0.95) next = best // slightly less would only lose the exact match with the screen's own pixels
     if (next !== stage.sharpness) stage.sharpness = next
   }
-  const suit = async () => sharpen(await cost(8 * (stage.sharpness / best) ** 2, 400))
+  const suit = async () => sharpen(await cost(8 * (stage.sharpness / best) ** 2, 250))
   // Many late frames in flight: if drawing got slow, for instance on a hot device, draw less. If drawing is fast, then
   // something else holds the browser back, such as a battery saver, and less detail would not help.
   let late = 0, measured = -Infinity

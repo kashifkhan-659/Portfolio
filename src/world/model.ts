@@ -17,19 +17,23 @@ export const readModel = async <More = object>(url: string) => {
     const all = count * width, out = wide === 1 ? new Uint8Array(all) : wide === 2 ? new Uint16Array(all) : new Uint32Array(all)
     for (let c = 0, at = start + from; c < width; c++) {
       for (let i = c, value = 0; i < all; i += width, at++) {
-        for (let b = 0; b < wide; b++) value += bytes[at + b * all] * 2 ** (8 * b)
-        out[i] = value
-        value = out[i] // wraps around like the numbers it was made from
+        let step = bytes[at]
+        if (wide > 1) step |= bytes[at + all] << 8
+        if (wide > 2) step |= (bytes[at + 2 * all] << 16) | (bytes[at + 3 * all] << 24)
+        value = (value + step) | 0
+        out[i] = value // wraps around like the numbers it was made from
       }
     }
     return out
   }
   const parts: Record<string, Part> = {}
   for (const [name, { box, ...columns }] of Object.entries(listed)) {
-    parts[name] = Object.fromEntries(Object.entries(columns as Record<string, Column>).map(([key, place]) => {
-      const numbers = column(place)
-      return [key, key === 'at' ? Float32Array.from(numbers, (v, i) => box![i % 3] + (v / 65535) * box![3 + (i % 3)]) : numbers]
-    }))
+    const part: Part = parts[name] = {}
+    for (const [key, place] of Object.entries(columns as Record<string, Column>)) part[key] = column(place)
+    // positions are whole numbers inside a box
+    const at = new Float32Array(part.at)
+    for (let axis = 0; axis < 3; axis++) for (let i = axis, low = box![axis], unit = box![axis + 3] / 65535; i < at.length; i += 3) at[i] = low + at[i] * unit
+    part.at = at
   }
   return { parts, ...(more as More) }
 }

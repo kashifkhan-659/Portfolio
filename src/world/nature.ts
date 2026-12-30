@@ -53,7 +53,6 @@ const sheet = (left: number, right: number, step: number, rows: number[], height
   })
   const shape = new BufferGeometry()
   shape.setAttribute('position', new BufferAttribute(at, 3)).setAttribute('color', new BufferAttribute(colour, 4, true)).setIndex(faces)
-  shape.computeVertexNormals()
   return shape
 }
 
@@ -97,7 +96,7 @@ export const createNature = async (scene: Scene, colours: ReturnType<typeof crea
 
   // Trees and clouds, many copies of a few shapes
   const nature = await readModel(natureFile), unit = new Vector3(1, 1, 1), matrix = new Matrix4(), turn = new Quaternion(), above = new Vector3(0, 1, 0)
-  const pines = [1, 2, 3].map((i) => ({ shape: shapeOf(nature.parts[`pine${i}`]), pen: nature.parts[`pine${i} pen`] }))
+  const pines = [1, 2, 3, 4].map((i) => ({ shape: shapeOf(nature.parts[`pine${i}`]), pen: nature.parts[`pine${i} pen`] }))
   type Tree = { x: number; y: number; z: number; k: number }
   const forest = (trees: Tree[], tint: Color, strokes: number, order: number, kinds = pines.slice(0, 2)) => {
     const wood = painted({ tint, strokes })
@@ -128,13 +127,13 @@ export const createNature = async (scene: Scene, colours: ReturnType<typeof crea
     return trees
   }
   forest(plant(900, -13.5, -5, landAt, [0.8, 1.5], 8.6), colours.nearPines, 5, 1)
-  forest(plant(1500, -24, -16, (x, z) => hillAt(hills.near, x, z), [0.8, 1.5]), colours.pines, 2.4, 3)
-  forest(plant(1300, -42, -31, (x, z) => hillAt(hills.hills, x, z), [1.3, 2.2]), colours.farPines, 1.2, 5, pines.slice(2))
+  forest(plant(1500, -24, -16, (x, z) => hillAt(hills.near, x, z), [0.8, 1.5]), colours.pines, 2.4, 3, pines.slice(3))
+  forest(plant(1300, -42, -31, (x, z) => hillAt(hills.hills, x, z), [1.3, 2.2]), colours.farPines, 1.2, 5, pines.slice(2, 3))
   await pause()
 
   const puffs = [1, 2, 3].map((i) => { const shape = shapeOf(nature.parts[`cloud${i}`]); shape.computeVertexNormals(); return shape })
   const plainly = (shape: BufferGeometry) => shape.setAttribute('color', new BufferAttribute(new Uint8Array(shape.attributes.position.count * 4).fill(255).map((v, i) => (i % 4 === 3 ? 229 : v)), 4, true))
-  const ball = plainly(new IcosahedronGeometry(1, 2)), roughBall = plainly(new IcosahedronGeometry(1, 1))
+  const ball = plainly(new IcosahedronGeometry(1, 2)), roughBall = plainly(new IcosahedronGeometry(1, 1)), boulder = plainly(new IcosahedronGeometry(1, 1).deleteAttribute('normal'))
   const fleece = painted({ tint: colours.cloud, strokes: 1.2, round: true }), wide = 260
   const clouds = puffs.map((shape, kind) => {
     const list = Array.from({ length: 12 }, (_, i) => { const z = -random(26, 78); return { x: ((i * 3 + kind) / 36) * wide + random(-3, 3), y: random(0, 1) < 0.6 ? 7.5 + random(0, 4) - z * 0.11 : 17 + random(0, 14), z, k: random(0.5, 1) * (1 - z / 40), speed: random(0.03, 0.09) } })
@@ -168,6 +167,7 @@ export const createNature = async (scene: Scene, colours: ReturnType<typeof crea
   for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5, r = i % 2 ? 0.028 : 0.062; bloom.push(Math.cos(a) * r, 0.2 + Math.sin(a) * r * 0.8, Math.sin(a) * -0.03); bloomTones.push(255, 255, 255, 229) }
   const flower = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(bloom), 3)).setAttribute('color', new BufferAttribute(new Uint8Array(bloomTones), 4, true)).setIndex(Array.from({ length: 10 }, (_, i) => [0, i + 1, ((i + 1) % 10) + 1]).flat())
   const posies: Record<string, string[]> = { castle: ['#FFD977', '#F2A6A0', '#FFF1D8'], grounds: ['#E4572E', '#FFF1D8', '#FFD35C'], sanctuary: ['#F2BDB6', '#FFFFFF', '#E8A9C4'], tavern: ['#FFB054', '#E07AA8'], woods: ['#B9D3C9', '#8FB7A8'], tower: ['#B9C8FF', '#E6ECFF'] }
+  const small: InstancedMesh[] = []
   const scatter = (shape: BufferGeometry, material: Material, count: number, reach: [number, number], size: [number, number], { flat = 1, tones, chance = () => 1, clear = 0.75 }: { flat?: number; tones?: (region: string) => string | undefined; chance?: (region: string) => number; clear?: number } = {}) => {
     const spots = Array.from({ length: count }, () => ({ x: random(17, 172), z: random(...reach), k: random(...size), roll: random(0, 6.3), luck: random() })).filter(({ x, z, luck }) => luck < chance(regionAt(x * 100).id) && fromRoad(x, z) > clear && inside(x, z) < -0.2)
     for (let left = 0; left < 180; left += 30) {
@@ -182,30 +182,32 @@ export const createNature = async (scene: Scene, colours: ReturnType<typeof crea
       copies.receiveShadow = true
       copies.renderOrder = 1
       scene.add(copies)
+      small.push(copies)
     }
   }
-  const sway = `transformed.x += sin(uTime * 1.9 + instanceMatrix[3].x * 1.7 + instanceMatrix[3].z) * .16 * position.y;`
-  scatter(blades, painted({ tint: colours.ground, strokes: 9, thin: true, sway }), 8000, [-10, 8], [0.7, 1.4], { chance: (r) => ({ tavern: 0.5, woods: 0.8 })[r] ?? 1 })
+  scatter(blades, painted({ tint: colours.ground, strokes: 9, sway: 'grass' }), 8000, [-10, 8], [0.7, 1.4], { chance: (r) => ({ tavern: 0.5, woods: 0.8 })[r] ?? 1 })
   await pause()
-  scatter(flower, painted({ strokes: 9, thin: true, sway }), 1500, [-4, 7], [0.9, 1.5], { tones: (r) => { const list = posies[r]; return list?.[Math.floor(random(0, list.length))] }, chance: (r) => ({ woods: 0.25, tower: 0.4, tavern: 0.4 })[r] ?? 1 })
+  scatter(flower, painted({ strokes: 9, sway: 'grass' }), 1500, [-4, 7], [0.9, 1.5], { tones: (r) => { const list = posies[r]; return list?.[Math.floor(random(0, list.length))] }, chance: (r) => ({ woods: 0.25, tower: 0.4, tavern: 0.4 })[r] ?? 1 })
   await pause()
-  scatter(roughBall, painted({ tint: colours.bush, strokes: 6 }), 330, [-11, -2.5], [0.22, 0.6], { flat: 0.75, clear: 1.4 })
-  scatter(roughBall, painted({ tint: colours.stone, strokes: 6 }), 300, [-10, 8], [0.07, 0.3], { flat: 0.6 })
+  scatter(boulder, painted({ tint: colours.bush, strokes: 6 }), 330, [-11, -2.5], [0.22, 0.6], { flat: 0.75, clear: 1.4 })
+  scatter(boulder, painted({ tint: colours.stone, strokes: 6 }), 300, [-10, 8], [0.07, 0.3], { flat: 0.6 })
 
   // The ledge where the flight begins
   const ledge = new Group()
   ledge.position.set(7.7, 2.24, 0)
   ledge.scale.setScalar(1.15)
   scene.add(ledge)
-  place(shapeOf(nature.parts.cliff), painted({ thin: true }), { casts: true, holds: true, into: ledge })
+  place(shapeOf(nature.parts.cliff), painted(), { casts: true, holds: true, into: ledge })
   draw(shapeOf(nature.parts['cliff pen']), ledge)
   await pause()
 
   return {
-    ball, puffs, billows,
+    roughBall, puffs, billows,
+    /** Half the grass, flowers and stones, for slow devices. */
+    thin() { for (const copies of small) copies.count = Math.ceil(copies.instanceMatrix.count / 2) },
     /** Moves the clouds. `left` is the left edge of the view. */
     drift(clock: number, left: number) {
-      for (const copies of sea) copies.visible = left < 24
+      for (const copies of sea) copies.visible = left < 19
       for (const { list, copies } of clouds) {
         list.forEach((c, i) => copies.setMatrixAt(i, matrix.makeScale(c.k, c.k, c.k).setPosition(((c.x + clock * c.speed + 50) % wide) - 50, c.y, c.z)))
         copies.instanceMatrix.needsUpdate = true

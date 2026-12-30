@@ -63,9 +63,9 @@ if __name__ == '__main__':
     parts, shown = {}, []
     skin = plain_material()
     clouds = {
-        'cloud1': ([(-1.7, .1, -.02, .44), (-1.05, -.25, .16, .56), (-.75, .35, .52, .60), (.0, -.15, .52, .74), (.45, .3, .92, .66), (.95, -.2, .30, .62), (1.55, .15, .24, .52), (2.1, -.05, -.02, .40)], 640),
+        'cloud1': ([(-1.7, .1, -.02, .44), (-1.05, -.25, .16, .56), (-.75, .35, .52, .60), (.0, -.15, .52, .74), (.45, .3, .92, .66), (.95, -.2, .30, .62), (1.55, .15, .24, .52), (2.1, -.05, -.02, .40)], 520),
         'cloud2': ([(-1.1, 0, .0, .42), (-.55, .2, .34, .52), (.05, -.2, .44, .58), (.5, .25, .62, .48), (.95, -.05, .14, .48), (1.45, .1, -.04, .34)], 480),
-        'cloud3': ([(-2.5, 0, -.04, .38), (-1.95, .2, .16, .50), (-1.35, -.25, .34, .58), (-.75, .25, .72, .64), (-.05, -.1, .62, .74), (.55, .35, 1.08, .62), (1.05, -.2, .58, .68), (1.7, .2, .42, .58), (2.25, -.1, .12, .48), (2.75, .1, -.06, .36)], 760),
+        'cloud3': ([(-2.5, 0, -.04, .38), (-1.95, .2, .16, .50), (-1.35, -.25, .34, .58), (-.75, .25, .72, .64), (-.05, -.1, .62, .74), (.55, .35, 1.08, .62), (1.05, -.2, .58, .68), (1.7, .2, .42, .58), (2.25, -.1, .12, .48), (2.75, .1, -.06, .36)], 620),
     }
     for i, (name, (puffs, faces)) in enumerate(clouds.items()):
         made = cloud(name, puffs, faces)
@@ -81,6 +81,12 @@ if __name__ == '__main__':
     for r, low, tall, tone in ((.60, .18, 1.1, .82), (.42, .85, 1.0, .92), (.25, 1.5, .85, 1.0)):
         b.add([(math.cos(math.pi * j / 3 + low) * r, math.sin(math.pi * j / 3 + low) * r, low) for j in range(6)] + [(0, 0, low + tall)], [(j, (j + 1) % 6, 6) for j in range(6)], np.full(3, tone), vary=.04)
     parts['pine3'] = solid(shade(b.mesh('pine3'), reach=1.2))
+    b = Blocks(14)  # one in between, for the nearer hills
+    for i, (r, low, tall) in enumerate(((.60, .26, .95), (.48, .76, .85), (.35, 1.22, .75), (.22, 1.64, .70))):
+        n, turn, left = 8, i * .7, (0, 4)
+        verts = [(math.cos(turn + math.pi * j / 4) * r * (1 if j % 2 else .84), math.sin(turn + math.pi * j / 4) * r * (1 if j % 2 else .84), low - (.07 if j % 2 else 0)) for j in range(n)] + [(0, 0, low + tall)]
+        b.add(verts, [(j, (j + 1) % n, n) for j in range(n)], np.full(3, .80 + .07 * i), vary=.05, pen=[(j, (j + 1) % n) for j in range(n)] + [(j, n) for j in left])
+    parts['pine4'], parts['pine4 pen'] = solid(shade(b.mesh('pine4'), reach=1.2)), pen_lines(b)
     b = Blocks(21)
     cliff(b)
     made = shade(refine(b.mesh('cliff'), 1.2))

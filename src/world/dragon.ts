@@ -38,6 +38,7 @@ export const createDragon = async () => {
   mesh.bind(new Skeleton(bones))
   mesh.frustumCulled = false
   mesh.castShadow = true
+  mesh.renderOrder = -1 // nothing is ever in front of it
   body.rotation.order = 'YZX'
   body.add(mesh)
   view.add(body)

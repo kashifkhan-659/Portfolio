@@ -1,8 +1,8 @@
-import { BufferAttribute, BufferGeometry, Color, CustomBlending, DirectionalLight, DoubleSide, Group, HemisphereLight, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, MaxEquation, Mesh, MeshBasicMaterial, OneFactor, OrthographicCamera, PlaneGeometry, RedFormat, Scene, ShaderMaterial, Texture, Vector3, WebGLRenderTarget } from 'three'
+import { BufferAttribute, BufferGeometry, Color, CustomBlending, DirectionalLight, Group, HemisphereLight, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, MaxEquation, Mesh, OneFactor, OrthographicCamera, PlaneGeometry, RedFormat, Scene, ShaderMaterial, Texture, Vector3, WebGLRenderTarget } from 'three'
 import { drawing, pause } from '../core/art.ts'
 import { toInk } from '../core/ink.ts'
 import type { Stage } from '../core/stage.ts'
-import { cutout, painted, shared } from './look.ts'
+import { cutout, painted, pen, shared } from './look.ts'
 import { readModel, shapeOf } from './model.ts'
 import { PLAIN, createColours, createHands, createNature, random } from './nature.ts'
 import castleFile from './models/castle.bin?url'
@@ -13,6 +13,7 @@ import { createWeather } from './weather.ts'
 const drawings = import.meta.glob<string>('./places/*.svg', { query: '?raw', import: 'default' })
 const models: Record<string, string> = { castle: castleFile }
 const SEEN = 'uncovered-regions'
+const PUFFS = 8 // of smoke, above each chimney
 const DISTANCE = 20 // from the eye to the plane the dragon flies in, where 100 of the game's units are 1
 
 export type Camera = { x: number; y: number; zoom: number }
@@ -32,53 +33,55 @@ export const createWorld = async (stage: Stage, view: View, calm: boolean) => {
   const sun = new DirectionalLight(), heaven = new HemisphereLight()
   sun.castShadow = true
   sun.shadow.autoUpdate = false
-  sun.shadow.mapSize.setScalar(Math.min(view.w, view.h) < 500 ? 1024 : 2048)
+  sun.shadow.mapSize.setScalar(Math.min(view.w, view.h) < 500 ? 1024 : 1536)
   sun.shadow.normalBias = 0.07
   sun.shadow.bias = -0.0012
   scene.add(sun, sun.target, heaven)
 
-  const { ball, puffs, billows, drift } = await createNature(scene, colours, { place, draw })
+  const { roughBall, puffs, billows, drift, thin } = await createNature(scene, colours, { place, draw })
 
   // Landmarks load when the dragon comes near. One that cannot be fetched is left out, and the flight goes on.
   const asked: Record<string, Promise<void>> = {}, flickers: { strength: { value: number }; lag: number }[] = []
   const smokes: { copies: InstancedMesh; from: Vector3[] }[] = []
   const load = (piece: Landmark) => (asked[piece.file] ??= (piece.model ? raise(piece) : stand(piece)).catch(console.warn))
   const frame = () => new Promise(requestAnimationFrame)
-  const ghost = new MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: DoubleSide }) // unseen, but it throws a shadow
+  const ghost = pen(false)
 
   /** A 3D landmark on its own patch of land. */
   const raise = async ({ file, x, z = 0 }: Landmark) => {
     const { parts, spots } = await readModel<{ spots: Spot[] }>(models[file]), root = new Group()
     root.position.set(x / 100, PLAIN, z)
     await pause()
-    place(shapeOf(parts[file]), painted({ thin: true }), { holds: true, into: root })
+    place(shapeOf(parts[file]), painted(), { holds: true, into: root })
     draw(shapeOf(parts.pen), root)
-    place(shapeOf(parts.shadow), ghost, { casts: true, into: root })
+    // a simple stand-in throws the shadow; its triangles count only while the shadow is drawn
+    const unseen = place(shapeOf(parts.shadow), ghost, { casts: true, into: root })
+    unseen.onBeforeShadow = () => unseen.geometry.setDrawRange(0, Infinity)
+    unseen.onBeforeRender = () => unseen.geometry.setDrawRange(0, 0)
     await frame()
-    place(shapeOf(parts.land), painted({ tint: colours.patch, strokes: 3 }), { holds: true, into: root })
+    place(shapeOf(parts.land), painted({ tint: colours.patch, strokes: 3 }), { holds: true, into: root, order: 2 })
     raiseFlags(spots.filter((s) => s.kind === 'flag'), root)
     raiseBanners(spots.filter((s) => s.kind === 'banner'), root)
     const chimneys = spots.filter((s) => s.kind === 'smoke').map((s) => new Vector3(...s.at))
     if (chimneys.length && !calm) {
-      const copies = new InstancedMesh(ball, painted({ tint: colours.smoke, strokes: 4, round: true }), chimneys.length * 9)
+      const copies = new InstancedMesh(roughBall, painted({ tint: colours.smoke, strokes: 4, round: true }), chimneys.length * PUFFS)
       copies.frustumCulled = false
+      copies.renderOrder = 1
       root.add(copies)
       smokes.push({ copies, from: chimneys })
     }
     scene.add(root)
   }
-  const cloth = `float far = position.x; transformed.y += (sin(uTime * 4.6 - far * 5.5 + instanceMatrix[3].x * 3.) * .09 - .05) * far; transformed.z += sin(uTime * 3.9 - far * 4.2 + instanceMatrix[3].x) * .16 * far;`
   const raiseFlags = (spots: Spot[], into: Group) => {
     if (!spots.length) return
-    const shape = new PlaneGeometry(1, 0.42, 9, 1).translate(0.5, 0, 0), at = shape.attributes.position, count = at.count, colour = new Uint8Array(count * 4).fill(255)
+    const shape = new PlaneGeometry(1, 0.42, 9, 1).translate(0.5, 0, 0).deleteAttribute('normal'), at = shape.attributes.position, count = at.count, colour = new Uint8Array(count * 4).fill(255)
     for (let i = 0; i < count; i++) { at.setY(i, at.getY(i) * (1 - at.getX(i) * 0.55)); colour[i * 4 + 3] = 229 }
     shape.setAttribute('color', new BufferAttribute(colour, 4, true))
-    const copies = new InstancedMesh(shape, painted({ thin: true, strokes: 7, sway: cloth }), spots.length)
+    const copies = new InstancedMesh(shape, painted({ strokes: 7, sway: 'flag' }), spots.length)
     spots.forEach(({ at: [x, y, z], colour: own = '#AE3F36', long = 0.6 }, i) => { copies.setMatrixAt(i, matrix.makeScale(long, long, long).setPosition(x, y - 0.02, z)); const c = new Color(own); copies.setColorAt(i, c.setRGB(Math.sqrt(c.r), Math.sqrt(c.g), Math.sqrt(c.b))) })
     copies.castShadow = true
     into.add(copies)
   }
-  const hang = `float down = -position.y; transformed.z += sin(uTime * 1.6 + down * 2.4) * .05 * down; transformed.x += sin(uTime * 1.1 + down * 1.7) * .03 * down;`
   const raiseBanners = (spots: Spot[], into: Group) => {
     for (const { at: [x, y, z], wide: w = 0.8, long = 1.6 } of spots) {
       // cloth with a pointed end and a golden diamond
@@ -89,11 +92,11 @@ export const createWorld = async (stage: Stage, view: View, calm: boolean) => {
       for (const [dx, dy] of [[0, 0.3], [-0.2, 0], [0, -0.3], [0.2, 0]]) { at.push(dx * w * 1.25, -long * 0.5 + dy * w * 1.25, 0.03); colour.push(...gold, 229) }
       faces.push(first, first + 1, first + 2, first, first + 2, first + 3)
       const shape = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(at), 3)).setAttribute('color', new BufferAttribute(new Uint8Array(colour), 4, true)).setIndex(faces)
-      place(shape, painted({ thin: true, strokes: 7, sway: hang }), { casts: true, holds: true, into }).position.set(x, y, z)
+      place(shape, painted({ strokes: 7, sway: 'banner' }), { casts: true, holds: true, into }).position.set(x, y, z)
     }
   }
-  const samples = [false, true].map((light) => place(new PlaneGeometry().deleteAttribute('normal'), cutout(new Texture(), 1, light))) // only for the rehearsal, with the same data as the real ones
-  for (const sample of samples) sample.visible = false
+  const sample = place(new PlaneGeometry().deleteAttribute('normal'), cutout(new Texture(), 1)) // only for the rehearsal, with the same data as the real ones
+  sample.visible = false
   /** A landmark that is still a flat drawing, standing in the 3D world like a paper cut-out. */
   const stand = async ({ file, x }: Landmark) => {
     const svg = await drawings[`./places/${file}.svg`](), z = -2.6, k = (DISTANCE - z) / DISTANCE, root = new Group()
@@ -153,7 +156,7 @@ export const createWorld = async (stage: Stage, view: View, calm: boolean) => {
   gl.setRenderTarget(null)
   const dry = new Float64Array(Math.ceil(area.w / COLUMN)).fill(Infinity) // when each column finishes spreading
 
-  let clock = 0, recoloured = NaN, mood = moodAt(0), even = false
+  let clock = 0, recoloured = NaN, mood = moodAt(0), frames = 0, rest = 2 // the shadows are drawn again every second frame
   const columnAt = (x: number) => clamp(Math.floor((x - area.x) / COLUMN), 0, dry.length - 1)
   const spread = (column: number, y: number, at: number) => {
     if (dry[column] < Infinity) return
@@ -212,18 +215,26 @@ export const createWorld = async (stage: Stage, view: View, calm: boolean) => {
     onStrike: () => {},
     onReveal: () => {},
     get mood() { return mood },
-    lighten: () => weather.lighten(),
+    /** Less of everything that is hardly missed, for slow devices. */
+    lighten() {
+      weather.lighten()
+      thin()
+      rest = 3
+      sun.shadow.mapSize.setScalar(1024)
+      sun.shadow.map?.dispose()
+      sun.shadow.map = null
+    },
     /** Draws a frame with one of everything in it. The first time costs extra, so that is best done while nobody is looking. */
     rehearse(render: () => void) {
       strike(lens.position.x)
-      const all = [...samples, bolt, ...weather.root.children], shown = all.map((o) => o.visible)
-      for (const sample of samples) sample.position.set(lens.position.x, lens.position.y, -4)
+      const all = [sample, bolt, ...weather.root.children], shown = all.map((o) => o.visible)
+      sample.position.set(lens.position.x, lens.position.y, -4)
       for (const o of all) o.visible = true
       render()
       all.forEach((o, i) => { o.visible = shown[i] })
     },
     /** A small cloud, for dust. */
-    puff() { const made = new Mesh(puffs[1], billows); scene.add(made); return made },
+    puff() { const made = new InstancedMesh(puffs[1], billows, 1); made.setMatrixAt(0, matrix.identity()); made.frustumCulled = false; scene.add(made); return made },
     /** Colour spreads out from this point. */
     uncover(x: number, y: number, vx: number) {
       const ends = [columnAt(x), columnAt(x + Math.sign(vx) * 150 + vx * 0.5)]
@@ -260,11 +271,11 @@ export const createWorld = async (stage: Stage, view: View, calm: boolean) => {
       sun.position.copy(middle).addScaledVector(way, 45)
       if (cam.right !== reach) { cam.left = cam.bottom = -reach; cam.right = cam.top = reach; cam.near = 5; cam.far = 95; cam.updateProjectionMatrix() }
 
-      sun.shadow.needsUpdate = (even = !even) // every second frame is enough
+      sun.shadow.needsUpdate = ++frames % rest === 0
       drift(clock, x - half)
       for (const { copies, from } of smokes) {
         for (let i = 0; i < copies.count; i++) {
-          const start = from[Math.floor(i / 9)], t = (clock * 0.10 + (i % 9) / 9 + start.x * 0.37) % 1, k = 0.05 + 0.24 * Math.sin(Math.PI * t ** 0.8) * (0.35 + 0.65 * t)
+          const start = from[Math.floor(i / PUFFS)], t = (clock * 0.10 + (i % PUFFS) / PUFFS + start.x * 0.37) % 1, k = 0.05 + 0.24 * Math.sin(Math.PI * t ** 0.8) * (0.35 + 0.65 * t)
           copies.setMatrixAt(i, matrix.makeScale(k * 1.15, k * 0.9, k).setPosition(start.x + t * t * 1.1 + 0.07 * Math.sin(t * 7 + start.x), start.y - 0.05 + t * 1.7, start.z))
         }
         copies.instanceMatrix.needsUpdate = true
