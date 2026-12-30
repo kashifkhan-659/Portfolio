@@ -33,7 +33,7 @@ regions.forEach((r, i) => assert.equal(r.x, i ? regions[i - 1].x + regions[i - 1
 assert.equal(regions.at(-1)!.x + regions.at(-1)!.width, WORLD.width, 'regions do not fill the world')
 for (const p of projects) assert(places.some((place) => place.id === p.id), `${p.name} has no landing place`)
 for (const { id } of places) assert(existsSync(`src/rooms/${id}.ts`), `${id} has no room`)
-for (const { file } of art) assert(existsSync(`src/world/places/${file}.svg`), `missing drawing: ${file}`)
+for (const { file, model } of art) assert(existsSync(model ? `src/world/models/${file}.bin` : `src/world/places/${file}.svg`), `missing landmark: ${file}`)
 const paint = (x: number) => { const m = moodAt(x); return [...m.sky, m.cloud, m.far, m.hills, m.near, m.ground].flat() }
 for (let x = 0; x < WORLD.width; x += 10) {
   const now = paint(x), next = paint(x + 10), jump = Math.max(...now.map((v, i) => Math.abs(v - next[i])))

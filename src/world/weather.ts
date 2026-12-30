@@ -1,90 +1,66 @@
-import { Container, Graphics } from 'pixi.js'
-import { clamp, type Mood } from './regions.ts'
-import type { Camera, View } from './world.ts'
+import { Color, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NormalBlending, PlaneGeometry, ShaderMaterial, Vector2, Vector3 } from 'three'
+import type { Mood } from './regions.ts'
+import { shared } from './look.ts'
 
-type Speck = { node: Graphics; x: number; y: number; speed: number; lag: number }
-type Kind = {
-  count: number
-  weight: (mood: Mood) => number
-  draw: (g: Graphics, i: number) => void
-  /** Units per second, given the speck's own pace and a slow personal clock. */
-  move: (speck: Speck, time: number) => [x: number, y: number]
-  spin?: number
+// Dust, petals, sparks and rain. The graphics chip moves them by itself: each speck has a start, and wraps around
+// the part of the world that is in view.
+const vertexShader = /* glsl */`
+attribute vec4 start; uniform vec3 uMiddle, uFlow, uBox; uniform vec2 uSize; uniform float uSpin, uDrift, uTime, uWeight;
+varying vec2 vAt; varying float vLuck;
+void main() {
+  float pace = .7 + .6 * start.w, t = uTime + start.w * 40.;
+  vec3 at = start.xyz * uBox + uFlow * pace * uTime + vec3(sin(t * 1.1 + start.x * 6.), cos(t * .9 + start.y * 6.), 0.) * uDrift;
+  at.xy = mod(at.xy - uMiddle.xy + uBox.xy * .5, uBox.xy) - uBox.xy * .5 + uMiddle.xy;
+  at.z = start.z * uBox.z - uBox.z * .72;
+  float turn = uSpin * (t * pace + start.x * 6.3);
+  vec2 q = position.xy * uSize * step(fract(start.w * 7.31), uWeight) * vec2(uSpin > 0. ? cos(t * 2.3 + start.y * 6.) : 1., 1.);
+  q = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * q;
+  if (uSpin == 0. && uFlow.y < -9.) q.x -= q.y * uFlow.x / uFlow.y * -1.; // rain leans the way it falls
+  vAt = position.xy * 2.; vLuck = start.w;
+  gl_Position = projectionMatrix * viewMatrix * vec4(at + vec3(q, 0.), 1.);
 }
-
-const PETALS = ['#F2BDB6', '#FBDCD5', '#E8A9A4']
-const kinds: Kind[] = [
-  { count: 30, weight: (m) => m.dust, draw: (g, i) => g.circle(0, 0, 2 + (i % 3)).fill({ color: '#FFF6DC', alpha: 0.85 }), move: (s, t) => [26 * s.speed, 14 * Math.sin(t)] },
-  { count: 38, weight: (m) => m.petals, draw: (g, i) => g.moveTo(0, -8).bezierCurveTo(8, -5, 8, 5, 0, 9).bezierCurveTo(-6, 4, -6, -4, 0, -8).fill(PETALS[i % 3]), move: (s, t) => [30 + 44 * Math.sin(t), 52 * s.speed], spin: 1.1 },
-  { count: 34, weight: (m) => m.sparks, draw: (g, i) => g.poly([0, -5, 3, 0, 0, 5, -3, 0]).fill(i % 2 ? '#FFCF6B' : '#F2A33C'), move: (s, t) => [22 * Math.sin(t * 1.6), -70 * s.speed] },
-  { count: 150, weight: (m) => m.rain, draw: (g) => g.moveTo(0, 0).lineTo(-11, 52).stroke({ width: 2, color: '#B7CBCD', alpha: 0.5, cap: 'round' }), move: (s) => [-300 * s.speed, 1420 * s.speed] },
+`
+const fragmentShader = /* glsl */`
+uniform vec3 uColours[3]; uniform float uKind, uStrength; varying vec2 vAt; varying float vLuck;
+void main() {
+  if (uKind < .5 && length(vAt) > 1.) discard; // dust
+  if (uKind > .5 && uKind < 1.5 && length(vec2(vAt.x * (1.25 + vAt.y * .4), vAt.y)) > 1.) discard; // petals
+  if (uKind > 1.5 && uKind < 2.5 && abs(vAt.x) + abs(vAt.y) > 1.) discard; // sparks
+  float luck = fract(vLuck * 13.7) * 3.;
+  gl_FragColor = linearToOutputTexel(vec4(luck < 1. ? uColours[0] : luck < 2. ? uColours[1] : uColours[2], uStrength));
+}
+`
+const kinds = [
+  { count: 60, weight: (m: Mood) => m.dust, size: [.05, .05], flow: [.26, .02, 0], spin: 0, drift: .5, strength: .8, colours: ['#FFF6DC', '#FFEFC4', '#FFFFFF'] },
+  { count: 110, weight: (m: Mood) => m.petals, size: [.13, .17], flow: [-.35, -.55, 0], spin: 1.2, drift: .7, strength: 1, colours: ['#F2BDB6', '#FBDCD5', '#E8A9A4'] },
+  { count: 90, weight: (m: Mood) => m.sparks, size: [.07, .1], flow: [.05, .75, 0], spin: 0, drift: .4, strength: 1, colours: ['#FFCF6B', '#F2A33C', '#FFE39A'] },
+  { count: 420, weight: (m: Mood) => m.rain, size: [.018, .62], flow: [-3, -15, 0], spin: 0, drift: 0, strength: .38, colours: ['#B7CBCD', '#D5E3E4', '#9FB6BA'] },
 ]
 
-/** Dust, petals, sparks and rain, held in screen space and pushed along by the camera. */
-export const createWeather = (view: View, calm: boolean) => {
-  const root = new Container()
-  const groups = kinds.map((kind) => {
-    const node = new Container(), specks: Speck[] = []
-    for (let i = 0; i < kind.count; i++) {
-      const g = new Graphics()
-      kind.draw(g, i)
-      node.addChild(g)
-      specks.push({ node: g, x: Math.random(), y: Math.random(), speed: 0.7 + Math.random() * 0.6, lag: Math.random() * 9 })
+export const createWeather = (calm: boolean) => {
+  const root = new Group(), middle = new Vector3(), box = new Vector3(30, 24, 13), square = new PlaneGeometry()
+  const groups = kinds.map((kind, i) => {
+    const shape = new InstancedBufferGeometry(), start = Float32Array.from({ length: kind.count * 4 }, Math.random)
+    shape.index = square.index
+    shape.setAttribute('position', square.attributes.position)
+    shape.setAttribute('start', new InstancedBufferAttribute(start, 4))
+    shape.instanceCount = kind.count
+    const own = {
+      uMiddle: { value: middle }, uBox: { value: box }, uFlow: { value: new Vector3(...kind.flow).multiplyScalar(calm ? .25 : 1) }, uSize: { value: new Vector2(...kind.size) },
+      uSpin: { value: kind.spin }, uDrift: { value: kind.drift }, uKind: { value: i }, uStrength: { value: kind.strength }, uWeight: { value: 0 }, uColours: { value: kind.colours.map((c) => new Color(c)) },
     }
-    root.addChild(node)
-    return { kind, node, specks }
+    const mesh = new Mesh(shape, new ShaderMaterial({ uniforms: { uTime: shared.uTime, ...own }, vertexShader, fragmentShader, transparent: true, depthWrite: false, blending: NormalBlending }))
+    mesh.frustumCulled = false
+    root.add(mesh)
+    return { kind, mesh, shape, weight: own.uWeight }
   })
-  let lastX = NaN, lastY = NaN, clock = 0
   return {
     root,
-    /** Halves the particles, for slow devices. */
-    lighten() { for (const { kind, node, specks } of groups) for (const { node: gone } of specks.splice(kind.count / 2)) { node.removeChild(gone); gone.destroy() } },
-    update(dt: number, camera: Camera, mood: Mood) {
-      clock += dt
-      const s = view.base * camera.zoom, w = view.w / s + 120, h = view.h / s + 120
-      const dx = Number.isNaN(lastX) ? 0 : camera.x - lastX, dy = Number.isNaN(lastY) ? 0 : camera.y - lastY
-      lastX = camera.x
-      lastY = camera.y
-      root.scale.set(s)
-      root.position.set(view.w / 2, view.h / 2)
-      for (const { kind, node, specks } of groups) {
-        const weight = clamp(kind.weight(mood))
-        node.visible = weight > 0.02
-        node.alpha = weight
-        if (!node.visible) continue
-        for (const speck of specks) {
-          const [vx, vy] = kind.move(speck, clock + speck.lag)
-          // positions are shares of the screen, so they wrap round its edges at any size
-          speck.x = (((speck.x + ((calm ? 0.25 : 1) * vx * dt - dx * 1.1) / w) % 1) + 1) % 1
-          speck.y = (((speck.y + ((calm ? 0.25 : 1) * vy * dt - dy * 1.1) / h) % 1) + 1) % 1
-          speck.node.position.set((speck.x - 0.5) * w, (speck.y - 0.5) * h)
-          if (kind.spin) speck.node.rotation = clock * kind.spin * speck.speed + speck.lag
-        }
-      }
-    },
-  }
-}
-
-/** Ravens and small birds wheeling around a point in the kingdom. */
-export const createFlock = (x: number, y: number, count: number, color: string, size: number) => {
-  const node = new Container()
-  const birds = Array.from({ length: count }, (_, i) => {
-    const bird = new Container(), wings = new Graphics().moveTo(0, 0).quadraticCurveTo(-13, -15, -30, -9).quadraticCurveTo(-15, -4, 0, 5).quadraticCurveTo(15, -4, 30, -9).quadraticCurveTo(13, -15, 0, 0).fill(color).stroke({ width: 3, color, alpha: 0.5, join: 'bevel' })
-    bird.addChild(wings, new Graphics().ellipse(0, 1, 4, 9).fill(color))
-    bird.scale.set(size * (0.8 + (i % 3) * 0.2))
-    node.addChild(bird)
-    return { bird, wings, r: 150 + i * 46, lag: i * 1.9, pace: 0.34 + (i % 4) * 0.07 }
-  })
-  node.position.set(x, y)
-  return {
-    node, x,
-    update(clock: number) {
-      for (const b of birds) {
-        const a = clock * b.pace + b.lag
-        b.bird.position.set(Math.cos(a) * b.r, Math.sin(a) * b.r * 0.34 + Math.sin(a * 2.3) * 12)
-        b.bird.rotation = Math.cos(a) * 0.25
-        b.wings.scale.y = 0.2 + Math.sin(clock * 9 + b.lag * 3) * 0.95
-      }
+    /** Half as many, for slow devices. */
+    lighten() { for (const { kind, shape } of groups) shape.instanceCount = kind.count / 2 },
+    update(x: number, y: number, mood: Mood) {
+      middle.set(x, y, 0)
+      for (const { kind, mesh, weight } of groups) { weight.value = kind.weight(mood); mesh.visible = weight.value > 0.02 }
     },
   }
 }

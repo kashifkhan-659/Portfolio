@@ -1,31 +1,28 @@
-import { ImageSource, Mesh, MeshGeometry, Texture } from 'pixi.js'
+import { BufferAttribute, BufferGeometry, LinearFilter, SRGBColorSpace, Texture } from 'three'
 
 /** Lets the browser draw a frame, if one is due, before the next bit of work. */
 export const pause = () => new Promise((done) => setTimeout(done))
 
+/** The browser prepares pictures in the background, so the flight does not wait for them. */
+const texture = (bitmap: ImageBitmap) => {
+  const made = new Texture(bitmap)
+  made.colorSpace = SRGBColorSpace
+  made.flipY = false
+  made.anisotropy = 4
+  made.needsUpdate = true
+  return made
+}
+export const picture = async (url: string) => texture(await createImageBitmap(await (await fetch(url)).blob(), { imageOrientation: 'flipY' }))
+
 const SHRINK = 8, CELL = 4 // empty parts are looked for on a small copy, in squares of 4 of its pixels
 
-const read = async (svg: string, scale: number) => {
-  const [x, y, w, h] = /viewBox="([^"]+)"/.exec(svg)![1].split(' ').map(Number)
-  const k = Math.min(scale, 4096 / Math.max(w, h)), width = Math.ceil(w * k), height = Math.ceil(h * k), image = new Image()
+/** An SVG drawn at `scale` pixels per unit, as a shape without its empty parts. Its own coordinates still apply. */
+export const drawing = async (svg: string, scale: number) => {
+  const [x, y, w0, h0] = /viewBox="([^"]+)"/.exec(svg)![1].split(' ').map(Number)
+  const k = Math.min(scale, 4096 / Math.max(w0, h0)), width = Math.ceil(w0 * k), height = Math.ceil(h0 * k), image = new Image()
   image.src = 'data:image/svg+xml,' + encodeURIComponent(svg.replace('<svg', `<svg width="${width}" height="${height}"`))
   await image.decode()
   await pause()
-  return { image, x, y, k, width, height }
-}
-/** The browser draws this in the background, so the flight does not wait for it. */
-const paint = async (image: HTMLImageElement, x: number, y: number, w: number, h: number) =>
-  new Texture({ source: new ImageSource({ resource: await createImageBitmap(image, x, y, w, h, { premultiplyAlpha: 'premultiply' }), alphaMode: 'premultiplied-alpha' }) })
-
-/** An SVG as one picture, at `scale` pixels per unit. */
-export const picture = async (svg: string, scale: number) => {
-  const { image, width, height } = await read(svg, scale)
-  return paint(image, 0, 0, width, height)
-}
-
-/** An SVG drawn at `scale` pixels per unit. Its own coordinates still apply, and its empty parts cost nothing. */
-export const drawing = async (svg: string, scale: number) => {
-  const { image, x, y, k, width, height } = await read(svg, scale)
   const w = Math.ceil(width / SHRINK), h = Math.ceil(height / SHRINK), canvas = document.createElement('canvas')
   canvas.width = w
   canvas.height = h
@@ -43,14 +40,15 @@ export const drawing = async (svg: string, scale: number) => {
     while (cx + CELL < w && holds(cx + CELL, cy)) cx += CELL // neighbours share one box
     boxes.push([from * SHRINK, cy * SHRINK, Math.min(width, (cx + CELL) * SHRINK), Math.min(height, (cy + CELL) * SHRINK)])
   }
-  if (!boxes.length) { const nothing = new Mesh({ geometry: new MeshGeometry({}), texture: Texture.EMPTY }); nothing.visible = false; return nothing }
+  if (!boxes.length) return null
   const [left, top] = [0, 1].map((i) => Math.min(...boxes.map((b) => b[i]))), [right, bottom] = [2, 3].map((i) => Math.max(...boxes.map((b) => b[i])))
-  const corners = boxes.flatMap(([l, t, r, b]) => [[l, t], [r, t], [r, b], [l, b]])
+  const corners = boxes.flatMap(([l, t, r, b]) => [[l, t], [r, t], [r, b], [l, b]]), shape = new BufferGeometry()
+  shape.setAttribute('position', new BufferAttribute(new Float32Array(corners.flatMap(([px, py]) => [x + px / k, -(y + py / k), 0])), 3))
+  shape.setAttribute('uv', new BufferAttribute(new Float32Array(corners.flatMap(([px, py]) => [(px - left) / (right - left), (py - top) / (bottom - top)])), 2))
+  shape.setIndex(boxes.flatMap((_, i) => [0, 2, 1, 0, 3, 2].map((n) => i * 4 + n)))
   await pause()
-  const geometry = new MeshGeometry({
-    positions: new Float32Array(corners.flatMap(([px, py]) => [x + px / k, y + py / k])),
-    uvs: new Float32Array(corners.flatMap(([px, py]) => [(px - left) / (right - left), (py - top) / (bottom - top)])),
-    indices: new Uint32Array(boxes.flatMap((_, i) => [0, 1, 2, 0, 2, 3].map((n) => i * 4 + n))),
-  })
-  return new Mesh({ geometry, texture: await paint(image, left, top, right - left, bottom - top) })
+  const map = texture(await createImageBitmap(image, left, top, right - left, bottom - top, { premultiplyAlpha: 'premultiply' }))
+  map.generateMipmaps = false // drawn for the size it is shown at
+  map.minFilter = LinearFilter
+  return { shape, map }
 }

@@ -1,4 +1,3 @@
-import { Application, Container, Graphics, type PointData, type WebGLRenderer } from 'pixi.js'
 import gsap from 'gsap'
 import '../ui/game.css'
 import { sound } from '../audio/sound.ts'
@@ -6,13 +5,14 @@ import { settle } from '../scenes/wake.ts'
 import { createHud, element } from '../ui/hud.ts'
 import { openRoom, type Room } from '../ui/room.ts'
 import { createDragon } from '../world/dragon.ts'
-import { WORLD, art, clamp, groundAt, places, regionAt, regions, type PlaceId } from '../world/regions.ts'
+import { WORLD, clamp, groundAt, places, regionAt, regions, up, type PlaceId } from '../world/regions.ts'
 import { createWorld, restOf, type Camera, type View } from '../world/world.ts'
 import { pause } from './art.ts'
-import { createInput } from './input.ts'
+import { createInput, type Point } from './input.ts'
+import { createStage } from './stage.ts'
 
 type State = 'closed' | 'leap' | 'flight' | 'room' | 'busy'
-type Pilot = (() => PointData | null) | null // steers for the visitor until it returns null
+type Pilot = (() => Point | null) | null // steers for the visitor until it returns null
 
 const rooms = import.meta.glob<{ room: Room }>(['../rooms/*.ts', '!../rooms/people.ts'])
 
@@ -29,10 +29,9 @@ export const createGame = async (onClose: (entry: string) => void) => {
   const sweepArt = element(`<div class="sweep${calm ? ' plain' : ''}">${bank('#F4CB94', 20)}${bank('#FBE6C0', 0)}</div>`)
   document.body.append(host)
 
-  const app = new Application()
-  await app.init({ preference: ['webgl'], antialias: false, autoDensity: true, resolution: Math.min(devicePixelRatio || 1, 2), backgroundAlpha: 1, background: '#EFE3C6', width: innerWidth, height: innerHeight, autoStart: false })
-  app.canvas.setAttribute('aria-hidden', 'true')
-  host.append(app.canvas)
+  const stage = createStage()
+  stage.canvas.setAttribute('aria-hidden', 'true')
+  host.append(stage.canvas)
 
   // The kingdom shows at least 960 units across and 900 up, so phones see less width and more sky.
   const view: View = { w: 0, h: 0, base: 1, foot: 0 }
@@ -43,19 +42,14 @@ export const createGame = async (onClose: (entry: string) => void) => {
     view.h = host.clientHeight || innerHeight
     view.base = fit(view.w, view.h)
     view.foot = footOf(view.w, view.h)
-    app.renderer.resize(view.w, view.h)
+    stage.resize(view.w, view.h)
   }
   resize()
   addEventListener('resize', resize)
 
   await pause()
-  const world = createWorld(app, view, calm)
-  await pause()
-  const sharp = Math.max(view.base, fit(view.h, view.w)) * app.renderer.resolution * 1.5
-  const dragon = await createDragon(sharp)
-  const air = new Container(), shadow = new Graphics().ellipse(0, 0, 105, 13).fill({ color: 0x1a1230, alpha: 0.28 })
-  air.addChild(shadow, dragon.view)
-  app.stage.addChild(world.root, air)
+  const [world, dragon] = await Promise.all([createWorld(stage, view, calm), createDragon()])
+  stage.scene.add(dragon.view)
 
   const play = sound.play
   dragon.onBeat = () => { if (state === 'flight') play('wing') }
@@ -72,7 +66,7 @@ export const createGame = async (onClose: (entry: string) => void) => {
   // Goes up when the visitor leaves the game, so that a landing or jump already under way knows to stop.
   let journey = 0
   const under = () => { const mine = journey; return () => mine === journey }
-  const onScreen = (): PointData => {
+  const onScreen = (): Point => {
     const s = view.base * camera.zoom
     return { x: view.w / 2 + (dragon.x - camera.x) * s, y: view.h / 2 + (dragon.y - camera.y) * s }
   }
@@ -80,12 +74,11 @@ export const createGame = async (onClose: (entry: string) => void) => {
   const dust = (x: number, y: number) => {
     if (calm) return
     for (let i = 0; i < 9; i++) {
-      const puff = new Graphics().circle(0, 0, 30 + (i % 3) * 13).fill(i % 2 ? '#D2A3A4' : '#EFE3C6'), side = (i - 4) / 4
-      puff.position.set(x + side * 60, y)
-      air.addChild(puff)
-      gsap.fromTo(puff.scale, { x: 0.3, y: 0.3 }, { x: 1.25, y: 1.25, duration: 0.7, ease: 'power2.out' })
-      gsap.to(puff, { x: x + side * 250, y: y - 34 + Math.abs(side) * 40, duration: 0.7, ease: 'power3.out' })
-      gsap.to(puff, { alpha: 0, delay: 0.22, duration: 0.5, onComplete: () => puff.destroy() })
+      const puff = world.puff(), side = (i - 4) / 4, size = 0.16 + (i % 3) * 0.06
+      puff.position.set(x / 100 + side * 0.6, up(y), 0.4 + (i % 2) * 0.5)
+      gsap.to(puff.position, { x: x / 100 + side * 2.5, y: up(y) + 0.34 - Math.abs(side) * 0.4, duration: 0.7, ease: 'power3.out' })
+      gsap.fromTo(puff.scale, { x: 0.05, y: 0.05, z: 0.05 }, { x: size, y: size, z: size, duration: 0.28, ease: 'power2.out' })
+      gsap.to(puff.scale, { x: 0.001, y: 0.001, z: 0.001, delay: 0.28, duration: 0.45, ease: 'power2.in', onComplete: () => { puff.removeFromParent() } })
     }
   }
   const flyTo = (x: number, y: number, haste = 1): Pilot => () => {
@@ -116,26 +109,20 @@ export const createGame = async (onClose: (entry: string) => void) => {
     if (state === 'flight' || state === 'leap') follow(dt)
     dragon.pose(dt)
     world.update(dt, camera, dragon.x)
-    const s = view.base * camera.zoom, ground = groundAt(dragon.x), height = clamp((ground - dragon.y) / 900)
-    air.scale.set(s)
-    air.position.set(view.w / 2 - camera.x * s, view.h / 2 - camera.y * s)
-    dragon.view.position.set(dragon.x, dragon.y)
-    shadow.position.set(dragon.x, ground + 12)
-    shadow.scale.set(1 - height * 0.45)
-    shadow.alpha = 1 - height * 0.6
+    dragon.view.position.set(dragon.x / 100, up(dragon.y), 0)
     hud.update(dragon.x, dragon.facing, world.seen, state === 'flight')
     if (input.used) hint.classList.add('done')
     sound.tune(regionAt(dragon.x).id, world.mood, Math.min(1, Math.hypot(dragon.vx, dragon.vy) / 640))
   }
   /** How many ms one frame takes to draw. Graphics chips need a moment to wake up, so it tries until one is fast enough. */
   const cost = async (enough: number, patience: number) => {
-    const { gl } = app.renderer as WebGLRenderer, pixel = new Uint8Array(4), end = performance.now() + patience
+    const gl = stage.gl.getContext(), pixel = new Uint8Array(4), end = performance.now() + patience
     let least = Infinity
     do {
       await pause()
       const from = performance.now()
-      app.render()
-      app.render()
+      stage.render()
+      stage.render()
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel) // waits until everything is drawn
       least = Math.min(least, (performance.now() - from) / 2)
     } while (least > enough && performance.now() < end)
@@ -143,16 +130,14 @@ export const createGame = async (onClose: (entry: string) => void) => {
   }
   // The picture is as sharp as this device can draw in 8 ms a frame, which keeps the flight smooth. It is chosen while
   // nobody sees the game, and never has so few pixels that it looks blurred.
-  const best = app.renderer.resolution
+  const best = stage.sharpness
   const sharpen = (ms: number) => {
     if (ms > 12) world.lighten()
-    let next = Math.max(1, best / 1.5, app.renderer.resolution * Math.sqrt(8 / ms))
+    let next = Math.max(1, best / 1.5, stage.sharpness * Math.sqrt(8 / ms))
     if (next > best * 0.95) next = best // slightly less would only lose the exact match with the screen's own pixels
-    if (next === app.renderer.resolution) return
-    app.renderer.resolution = next
-    resize()
+    if (next !== stage.sharpness) stage.sharpness = next
   }
-  const suit = async () => sharpen(await cost(8 * (app.renderer.resolution / best) ** 2, 400))
+  const suit = async () => sharpen(await cost(8 * (stage.sharpness / best) ** 2, 400))
   // Many late frames in flight: if drawing got slow, for instance on a hot device, draw less. If drawing is fast, then
   // something else holds the browser back, such as a battery saver, and less detail would not help.
   let late = 0, measured = -Infinity
@@ -163,7 +148,7 @@ export const createGame = async (onClose: (entry: string) => void) => {
     const took = await cost(10, 200)
     if (took > 10) sharpen(took)
   }
-  app.ticker.add(({ deltaMS }) => { tick(Math.min(deltaMS / 1000, 0.05)); void pace(deltaMS) })
+  stage.onFrame = (ms) => { tick(Math.min(ms / 1000, 0.05)); void pace(ms) }
 
   /** Clouds close over the screen, `middle` runs unseen, and they open again. */
   const sweep = async (middle: () => void | Promise<void>) => {
@@ -209,7 +194,7 @@ export const createGame = async (onClose: (entry: string) => void) => {
     follow(0, true)
     input.reset()
     pilot = flyTo(dragon.x + 130 * dragon.facing, 300)
-    app.start()
+    stage.start()
     set('flight')
   }
 
@@ -218,7 +203,7 @@ export const createGame = async (onClose: (entry: string) => void) => {
     const going = under(), made = await rooms[`../rooms/${id}.ts`]().then((file) => file.room, console.warn)
     if (!going()) return
     if (!made) return rise() // the file is out of reach: offline, or replaced by a newer version of the site
-    app.stop() // nothing moves out there while a room is open
+    stage.stop() // nothing moves out there while a room is open
     // The Back button leaves a room, so each visit adds one step to the history.
     if (!room && location.hash !== '#' + id) { history.pushState(null, '', '#' + id); stepped = true } else history.replaceState(null, '', '#' + id)
     room = { id, close: openRoom(host, id, made, { calm, play, go, leave: takeOff }) }
@@ -255,7 +240,7 @@ export const createGame = async (onClose: (entry: string) => void) => {
     set('busy')
     await sweep(async () => {
       if (going()) rise()
-      if (app.renderer.resolution < best) await suit() // the device may just have been busy before
+      if (stage.sharpness < best) await suit() // the device may just have been busy before
     })
     host.focus({ preventScroll: true })
   }
@@ -274,11 +259,11 @@ export const createGame = async (onClose: (entry: string) => void) => {
     for (const other of document.body.children) if (other !== host) (other as HTMLElement).inert = on
   }
   const soundButton = document.querySelector('#sound')!, opening = soundButton.parentElement!
-  const open = () => { cover(true); hud.corner.prepend(soundButton); resize(); app.start(); host.focus({ preventScroll: true }) }
+  const open = () => { cover(true); hud.corner.prepend(soundButton); resize(); stage.start(); host.focus({ preventScroll: true }) }
   const close = () => {
     const entry = room ? ({ 'raven-tower': 'contact', kitchen: 'skills' } as Partial<Record<PlaceId, string>>)[room.id] ?? room.id : 'list'
     journey++
-    app.stop()
+    stage.stop()
     room?.close()
     room = null
     stepped = false
@@ -295,11 +280,14 @@ export const createGame = async (onClose: (entry: string) => void) => {
   // Draw two unseen frames, at the cliff and at the edge of the paint, so shapes, pictures and shaders are ready
   // before the leap. The pauses keep the page responsive meanwhile.
   await Promise.all([world.prepare(1200), world.prepare(2950)])
+  put(2100, 420)
+  tick(0)
+  await stage.compile()
   for (const x of [1300, 2100]) {
     await pause()
     put(x, 420)
     tick(0)
-    app.render()
+    world.rehearse(stage.render)
   }
   await suit()
 
@@ -308,21 +296,16 @@ export const createGame = async (onClose: (entry: string) => void) => {
     resume() { open(); set('flight') },
     /** From the ledge on the page into the game, then on to the castle by itself. */
     async leap(page: HTMLElement) {
-      const find = gsap.utils.selector(page), going = under()
-      // Line the game's camera up with the page's cliff, so the change of scene is hard to see
-      const cliff = find('.cliff')[0].getBoundingClientRect(), { corner: [left, top] = [0, 0], k = 1 } = art[0]
-      const scale = Math.max(cliff.width / 2400, cliff.height / 700)
+      const going = under()
       open()
       input.reset()
-      camera.zoom = scale / (k * view.base)
-      camera.x = left + 2400 * k - ((cliff.right - view.w / 2) * k) / scale
-      camera.y = top + 700 * k - ((cliff.bottom - view.h / 2) * k) / scale
-      Object.assign(dragon, { x: 1170, y: 590, vx: 120, vy: -200, size: calm ? 1 : 2, flare: 1, roar: calm ? 0 : 0.5 })
+      Object.assign(camera, { x: 1180, y: 520, zoom: 1.6 })
+      Object.assign(dragon, { x: 1130, y: 580, vx: 120, vy: -200, size: calm ? 1 : 1.35, flare: 1, roar: calm ? 0 : 0.6 })
       dragon.face(1)
       set('leap')
       const ease = 'power2.out', duration = calm ? 0.4 : 1.15
       gsap.fromTo(host, { opacity: 0 }, { opacity: 1, duration: calm ? 0.3 : 0.14 })
-      dust(1160, 676)
+      dust(1130, 668)
       play('whoosh')
       gsap.to(camera, { zoom: 1, duration: duration * 1.25, ease: 'power2.inOut' })
       gsap.to(dragon, { size: 1, flare: 0, roar: 0, duration, ease: 'power2.inOut' })
@@ -341,6 +324,6 @@ export const createGame = async (onClose: (entry: string) => void) => {
       await enter(id)
     },
     /** Used by the tests, and handy in the console. */
-    debug: { dragon, camera, world, view, tick, app, pace },
+    debug: { dragon, camera, world, view, tick, app: stage, pace },
   }
 }

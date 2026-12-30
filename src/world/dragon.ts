@@ -1,51 +1,51 @@
-import { Container, MeshRope, type PointData } from 'pixi.js'
-import { drawing, picture } from '../core/art.ts'
-import source from './dragon.svg?raw'
+import { Bone, BufferAttribute, BufferGeometry, Group, Skeleton, SkinnedMesh } from 'three'
+import { picture } from '../core/art.ts'
+import type { Point } from '../core/input.ts'
+import { skin } from './look.ts'
+import { readModel } from './model.ts'
+import coat from './models/dragon.webp?url'
+import file from './models/dragon.bin?url'
 import { clamp, smooth } from './regions.ts'
 
-const SIZE = 0.27 // about 240 units long: 15% of a desktop screen, 25% of a phone
+const SIZE = 0.2 // about 290 of the game's units from nose to tail: 15% of a desktop screen, 30% of a phone
 const SPEED = { x: 640, y: 430 }
-const TILT = (20 * Math.PI) / 180
-const TAIL = 9 // joints
+const TILT = (24 * Math.PI) / 180
+const TAIL = 8 // joints
+const deg = Math.PI / 180
 
 export type Dragon = Awaited<ReturnType<typeof createDragon>>
 
-export const createDragon = async (scale: number) => {
-  const doc = new DOMParser().parseFromString(source, 'image/svg+xml')
-  const box = doc.documentElement.getAttribute('viewBox')!
-  // One group of the drawing, without the groups inside it
-  const alone = (name: string, viewBox = box) => {
-    const group = doc.querySelector('.' + name)!.cloneNode(true) as Element
-    group.querySelectorAll('g').forEach((inner) => inner.remove())
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">${group.outerHTML}</svg>`
-  }
-  // The same, turning around a joint
-  const part = async (name: string, x = 0, y = 0) => {
-    const joint = new Container()
-    joint.pivot.set(x, y)
-    joint.position.set(x, y)
-    joint.addChild(await drawing(alone(name), scale * SIZE))
-    return joint
-  }
-  const [wingFar, legsFar, body, neck, jaw, head, eye, legsNear, wingNear, texture] = await Promise.all([
-    part('wing-far', 308, 286), part('legs-far', 330, 340), part('body'), part('neck', 370, 304), part('jaw', 560, 288),
-    part('head', 510, 250), part('eye', 584, 243), part('legs-near', 200, 330), part('wing-near', 292, 282),
-    picture(alone('tail', '-350 270 430 104'), scale * SIZE),
-  ])
-  const tailPoints: PointData[] = Array.from({ length: TAIL }, () => ({ x: 0, y: 0 }))
-  const tail = new MeshRope({ texture, points: tailPoints, width: 104 })
+export const createDragon = async () => {
+  const [{ parts, bones: listed }, map] = await Promise.all([readModel<{ bones: [name: string, parent: number, x: number, y: number, z: number][] }>(file), picture(coat)])
+  const { at, normal, uv, joints, weights, faces } = parts.dragon, shape = new BufferGeometry()
+  shape.setAttribute('position', new BufferAttribute(at, 3))
+  shape.setAttribute('normal', new BufferAttribute(Float32Array.from(new Int8Array(normal.buffer), (v) => v / 127), 3))
+  shape.setAttribute('uv', new BufferAttribute(uv, 2, true))
+  shape.setAttribute('skinIndex', new BufferAttribute(joints, 4))
+  shape.setAttribute('skinWeight', new BufferAttribute(weights, 4, true))
+  shape.setIndex(new BufferAttribute(faces, 1))
 
-  head.addChildAt(jaw, 0)
-  head.addChild(eye)
-  neck.addChild(head)
-  const puppet = new Container()
-  puppet.pivot.set(250, 310)
-  puppet.addChild(wingFar, legsFar, tail, body, legsNear, neck, wingNear)
-  const view = new Container()
-  view.addChild(puppet)
+  // Bones keep the world's own axes: turning one around x flaps, around y steers and around z nods
+  const bones = listed.map(([name]) => { const bone = new Bone(); bone.name = name; bone.rotation.order = 'YZX'; return bone })
+  listed.forEach(([, parent, x, y, z], i) => {
+    const from = parent < 0 ? [0, 0, 0] : listed[parent].slice(2) as number[]
+    bones[i].position.set(x - from[0], y - from[1], z - from[2])
+    if (parent >= 0) bones[parent].add(bones[i])
+  })
+  const mesh = new SkinnedMesh(shape, skin(map)), body = new Group(), view = new Group()
+  mesh.add(bones[0])
+  mesh.updateMatrixWorld(true)
+  mesh.bind(new Skeleton(bones))
+  mesh.frustumCulled = false
+  mesh.castShadow = true
+  body.rotation.order = 'YZX'
+  body.add(mesh)
+  view.add(body)
+  const named = Object.fromEntries(bones.map((b) => [b.name, b]))
+  const turn = (name: string, x: number, y: number, z: number) => named[name].rotation.set(x, y, z)
 
-  let phase = 0, beat = 1, steady = 0, facing = 1, flip = 1, tilt = 0, blink = 3, clock = 0
-  const past: number[] = Array(TAIL * 4).fill(0) // recent tilts, so the tail follows late
+  let phase = 0, beat = 1, steady = 0, facing = 1, flip = 1, tilt = 0, clock = 0
+  const past: [tilt: number, yaw: number][] = Array.from({ length: TAIL * 4 }, () => [0, 0]) // recent moves, so the tail follows late
 
   const self = {
     view, x: 0, y: 0, vx: 0, vy: 0,
@@ -61,7 +61,7 @@ export const createDragon = async (scale: number) => {
     face(side: number) { facing = flip = side },
 
     /** Moves towards a wanted direction, each axis from -1 to 1. */
-    fly(wanted: PointData, dt: number) {
+    fly(wanted: Point, dt: number) {
       const ease = 1 - Math.exp(-dt * 2.4), dive = 1 + 0.18 * clamp(wanted.y)
       const ax = wanted.x * SPEED.x * dive - self.vx, ay = wanted.y * SPEED.y - self.vy
       self.vx += ax * ease
@@ -75,51 +75,58 @@ export const createDragon = async (scale: number) => {
       beat += ((gliding ? 0 : 1) - beat) * (1 - Math.exp(-dt * 5))
     },
 
-    /** Poses the puppet. Runs every frame, also when it is not flying. */
+    /** Poses the dragon. Runs every frame, also when it is not flying. */
     pose(dt: number) {
       clock += dt
       phase += dt * (0.95 + 0.25 * clamp(-self.vy / SPEED.y))
       if (phase >= 1) { phase %= 1; if (beat > 0.6) self.onBeat() }
-      flip += clamp(facing - flip, -dt * 4, dt * 4) // about half a second to turn around
-      const open = 0.35 + 0.65 * Math.abs(flip) // wings fold briefly while turning
-      // fast downstroke, slow recovery
-      const stroke = (at: number) => (at < 0.38 ? smooth(at / 0.38) : 1 - smooth((at - 0.38) / 0.62))
-      const down = stroke(phase)
-      // the far wing leads a little, so the two are never both edge-on
-      for (const [wing, at] of [[wingNear, down], [wingFar, stroke((phase + 0.07) % 1)]] as const) {
-        const flapped = { reach: 1 - 1.62 * at, sweep: -0.42 * Math.sin(Math.PI * at) + 0.12 * at }
-        const mix = (flap: number, glide: number, flare: number) => (flap * beat + glide * (1 - beat)) * (1 - self.flare) + flare * self.flare
-        wing.scale.set(mix(1, 1.16, 1.02) * open, mix(flapped.reach, 0.56, 1.08) * open)
-        wing.rotation = mix(flapped.sweep, -0.52, -0.12) + (wing === wingFar ? 0.05 : 0)
+      const turning = Math.sign(flip - facing) // 1 while it turns to the left, -1 to the right
+      flip += clamp(facing - flip, -dt * 3.4, dt * 3.4) // a bit over half a second to turn around
+      const round = smooth((1 - flip) / 2), swing = Math.sin(Math.PI * round)
+
+      // fast downstroke, slow recovery with half-folded wings; the tips follow late
+      const falling = phase < 0.38, part = falling ? phase / 0.38 : (phase - 0.38) / 0.62, down = falling ? smooth(part) : 1 - smooth(part), push = Math.sin(Math.PI * part)
+      const { flare } = self, calmly = Math.sin(clock * 1.7)
+      const mix = (flap: number, glide: number, brake: number) => (flap * beat + glide * (1 - beat)) * (1 - flare) + brake * flare
+      const lift = mix(52 - 88 * down, 9 + 3 * calmly, 40 - 10 * down) * deg, fold = mix(falling ? 0 : 0.55 * push, 0.14, 0.05) + 0.35 * (1 - Math.abs(flip))
+      const lag = mix(falling ? 17 * push : -15 * push, 7, 10) * deg, twist = mix(falling ? -13 * push : 11 * push, 0, 16) * deg
+      for (const [side, s] of [['.L', 1], ['.R', -1]] as const) {
+        turn('arm' + side, lift * s, 20 * deg * fold * s, twist)
+        turn('forearm' + side, lift * 0.25 * s, -42 * deg * fold * s, 0)
+        turn('hand' + side, (lift * 0.15 + lag) * s, 64 * deg * fold * s, 0)
+        ;[66, 44, 22, 4].forEach((shut, i) => { turn(`f${i + 1}a${side}`, lag * 0.6 * s, shut * deg * fold * s, 0); turn(`f${i + 1}b${side}`, lag * s, 0, 0) })
+        // legs trail behind, and reach forward to land
+        turn('thigh' + side, 0, 0, -0.18 + 0.05 * calmly + 0.95 * flare)
+        turn('shin' + side, 0, 0, -0.1 - 0.75 * flare)
+        turn('foot' + side, 0, 0, 0.15 + 0.4 * flare)
+        turn('upper' + side, 0, 0, -0.25 + 0.05 * calmly + 0.75 * flare)
+        turn('lower' + side, 0, 0, 0.12 - 0.2 * flare)
+        turn('paw' + side, 0, 0, -0.1 - 0.2 * flare)
       }
 
-      const goal = clamp(Math.atan2(self.vy, Math.abs(self.vx) + 210), -TILT, TILT) - 0.24 * self.flare
+      const goal = clamp(Math.atan2(self.vy, Math.abs(self.vx) + 210), -TILT, TILT) - 0.34 * flare
       tilt += (goal - tilt) * (1 - Math.exp(-dt * 6))
-      puppet.rotation = tilt
-      puppet.y = (down - 0.5) * -26 * SIZE * beat
-      const size = SIZE * self.size
-      puppet.scale.set(size * Math.max(0.06, Math.abs(flip)) * Math.sign(flip || 1), size)
+      // It turns around towards the viewer, leaning into the curve. In between it flies slightly towards the viewer, back tipped into sight.
+      const yaw = -Math.PI * round - 0.24 * Math.cos(Math.PI * round)
+      body.rotation.set(0.2 * Math.cos(Math.PI * round) + 0.62 * swing * turning, yaw, -tilt)
+      body.position.y = (down - 0.5) * 0.24 * beat * (1 - flare)
+      body.scale.setScalar(SIZE * self.size)
 
-      const sway = Math.sin(clock * 2.1) * 0.03
-      neck.rotation = -tilt * 0.35 + sway - 0.3 * self.roar
-      head.rotation = -tilt * 0.45 - sway * 1.4 + 0.1 * self.roar
-      jaw.rotation = 0.5 * self.roar
-      legsNear.rotation = tilt * 0.3 - 0.35 * self.flare
-      legsFar.rotation = tilt * 0.3 - 0.3 * self.flare
-      blink -= dt
-      if (blink < 0) blink = 2.5 + Math.random() * 4
-      eye.scale.y = blink < 0.13 ? 0.12 : 1
+      const sway = 0.03 * Math.sin(clock * 2.1), look = 0.16 * swing * turning
+      const reach = 0.1 * (1 - self.roar) * (1 - 0.6 * flare)
+      turn('neck1', 0, -look, tilt * 0.12 - reach * 2 + sway + 0.10 * self.roar)
+      turn('neck2', 0, -look, tilt * 0.12 - reach * 1.6 + sway + 0.14 * self.roar)
+      turn('neck3', 0, -look, tilt * 0.12 - reach * 0.6 - sway + 0.10 * self.roar)
+      turn('neck4', 0, -look, tilt * 0.12 + reach * 1.2 - sway)
+      turn('head', 0, -look, tilt * 0.3 + reach * 2 - sway - 0.12 * self.roar)
+      turn('jaw', 0, 0, -0.55 * self.roar)
+      turn('chest', 0, 0, 0.04 * calmly)
 
-      past.unshift(tilt)
+      past.unshift([tilt, yaw])
       past.length = TAIL * 4
-      let x = 74, y = 322, bend = 0
-      for (let i = TAIL - 1; i >= 0; i--) {
-        const n = TAIL - 1 - i // joints from the root
-        tailPoints[i].x = x
-        tailPoints[i].y = y
-        bend += (past[n * 4 + 3] - past[n * 4]) * 1.1 + Math.sin(clock * 2.6 - n * 0.75) * 0.028 * (0.4 + n * 0.22) - 0.012 * n * self.flare
-        x -= (430 / (TAIL - 1)) * Math.cos(bend)
-        y -= (430 / (TAIL - 1)) * Math.sin(bend)
+      for (let i = 0; i < TAIL; i++) {
+        const [t0, y0] = past[i * 4], [t1, y1] = past[i * 4 + 3], wave = 0.4 + i * 0.16
+        turn(`tail${i + 1}`, 0, clamp(y1 - y0, -0.32, 0.32) + Math.sin(clock * 1.7 - i * 0.6) * 0.035 * wave, (t0 - t1) * 1.1 + Math.sin(clock * 2.6 - i * 0.75) * 0.045 * wave - 0.05 * flare)
       }
     },
   }

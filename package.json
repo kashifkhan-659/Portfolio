@@ -13,11 +13,12 @@
   "devDependencies": {
     "@fontsource/alegreya-sans": "^6.0.2",
     "@fontsource/im-fell-english": "^6.0.0",
+    "@types/three": "^0.188.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
   },
   "dependencies": {
     "gsap": "^3.15.1",
-    "pixi.js": "^8.24.0"
+    "three": "^0.188.0"
   }
 }

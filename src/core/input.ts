@@ -1,4 +1,4 @@
-import type { PointData } from 'pixi.js'
+export type Point = { x: number; y: number }
 
 const KEYS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0],
@@ -9,7 +9,7 @@ const CONTROL = 'a, button, input, [role="dialog"]'
 /** Mouse, finger, arrow keys and WASD, all turned into one wanted direction. */
 export const createInput = (area: HTMLElement) => {
   const held = new Set<string>()
-  let pointer: PointData | null = null, start: PointData | null = null, used = false
+  let pointer: Point | null = null, start: Point | null = null, used = false
 
   const aim = (e: PointerEvent) => {
     if ((e.target as Element).closest?.(CONTROL)) return void (pointer = null) // reaching for a button is not steering
@@ -44,7 +44,7 @@ export const createInput = (area: HTMLElement) => {
     get used() { return used },
     reset() { used = false; pointer = start = null; held.clear() },
     /** The direction to fly from a point on the screen; each axis from -1 to 1. */
-    wanted(from: PointData): PointData {
+    wanted(from: Point): Point {
       if (held.size) {
         const [x, y] = [...held].reduce(([a, b], code) => [a + KEYS[code][0], b + KEYS[code][1]], [0, 0])
         const length = Math.hypot(x, y) || 1
