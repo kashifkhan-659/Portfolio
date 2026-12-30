@@ -1,0 +1,23 @@
+{
+  "name": "portfolio",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && node check.ts && vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "@fontsource/alegreya-sans": "^6.0.2",
+    "@fontsource/im-fell-english": "^6.0.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "dependencies": {
+    "gsap": "^3.15.1",
+    "pixi.js": "^8.24.0"
+  }
+}

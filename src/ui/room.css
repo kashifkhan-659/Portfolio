@@ -1,0 +1,73 @@
+.room { position: absolute; inset: 0; z-index: 3; overflow: clip; touch-action: manipulation; user-select: text; -webkit-user-select: text; }
+.room-area { position: absolute; inset: 0 440px 0 0; container-type: size; }
+.stage { position: absolute; left: 50%; bottom: 0; width: min(100cqw, 100cqh * 1000 / 760); aspect-ratio: 1000 / 760; translate: -50% 0; container-type: inline-size; user-select: none; -webkit-user-select: none; }
+.stage > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.stage > .over { position: absolute; inset: 0; pointer-events: none; }
+.stage > :is(button, a) { position: absolute; display: block; min-height: 44px; padding: 0; border: 0; border-radius: 12px; box-shadow: none; background: none; color: var(--ink); cursor: pointer; }
+.stage > :is(button, a):hover { background: rgb(255 246 221 / .16); }
+.stage > button:active { translate: none; }
+.stage > [hidden] { display: none; }
+
+/* What to do, and what happened */
+.slip { position: absolute; top: 14px; left: 50%; width: min(100cqw - 28px, 30rem); padding: .8rem 1.1rem .75rem; translate: -50% 0; border: 2px solid var(--line); border-radius: 4px 8px 5px 9px / 8px 4px 9px 5px; box-shadow: 0 4px 0 rgb(43 34 51 / .4); background: var(--parchment); font-size: 1.125rem; line-height: 1.35; }
+.slip p { text-wrap: balance; }
+.sheet .told:not(:empty) { margin-bottom: .9rem; padding: .55rem .75rem; border-radius: 4px; background: #F9EFD6; box-shadow: 0 0 0 1px var(--line); font-size: 1.0625rem; line-height: 1.32; }
+.slip .told:not(:empty) { margin-top: .6rem; padding-top: .6rem; border-top: 1px solid var(--line); }
+.told p + p { margin-top: .35rem; }
+.demo { margin-top: .35rem; color: var(--ink-soft); font-size: .9375rem; }
+
+.sheet { position: absolute; top: 74px; right: 20px; display: flex; max-height: calc(100% - 94px); flex-direction: column; width: 400px; border: 2px solid var(--line); border-radius: 6px 10px 7px 12px; box-shadow: 0 5px 0 rgb(43 34 51 / .45); background: var(--parchment); }
+.sheet-text { flex: 1; overflow: auto; padding: 1.5rem 1.6rem .5rem; }
+.sheet p + p, .sheet h2 + p { margin-top: .7rem; }
+.sheet h2 { margin-top: .2rem; font-size: 3.25rem; line-height: 1; }
+#game :is(.room, .sheet h2):focus { outline: 0; box-shadow: none; } /* focused only so screen readers start here */
+.sheet .where { color: var(--ink-soft); }
+.sheet .links { flex: none; margin: 0; padding: 0 1.6rem; }
+.sheet .links a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: underline 2px var(--roof); text-underline-offset: .22em; }
+.sheet .links a:hover { color: var(--roof); }
+.sheet .links { font-variant-numeric: lining-nums; }
+.doors { display: flex; flex: none; flex-direction: column; gap: .5rem; padding: .4rem 1.2rem 1.3rem; }
+#game .doors .button { justify-content: center; min-height: 50px; }
+#game .take-off { background: var(--gold); font-size: 1.1875rem; }
+#game .take-off:hover { background: #F2B85C; }
+
+/* The castle is walked through: a long strip and no text sheet */
+.walk .room-area { inset: 0; }
+.walk .stage { left: 0; width: min(100cqh * 1000 / 760, 100cqw * 1000 / 500); translate: none; will-change: transform; }
+.walk .sheet { top: auto; right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); width: auto; border: 0; box-shadow: none; background: none; }
+.walk .doors { padding: 0; }
+
+@media (max-width: 900px) {
+  .room-area { right: 340px; }
+  .sheet { right: 12px; max-height: calc(100% - 86px); width: 318px; }
+  .sheet h2 { font-size: 2.5rem; }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .room { --sheet: clamp(232px, 43.5svh, 326px); }
+  .room-area { inset: 66px 0 var(--sheet); }
+  .walk .slip { top: 66px; }
+  .room:not(.walk) .sheet { inset: auto 0 0; width: auto; height: var(--sheet); max-height: none; border-width: 2px 0 0; border-radius: 14px 14px 0 0; }
+  .sheet-text { padding: .8rem 1.25rem .3rem; }
+  .slip :is(.prompt, .demo) { display: inline; margin: 0; }
+  .slip .demo { margin-left: .35em; }
+  .slip .demo span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .sheet h2 { font-size: 2.375rem; }
+  .sheet p + p, .sheet h2 + p { margin-top: .45rem; }
+  .sheet .links { padding: 0 1.25rem; }
+  .room:not(.walk) .doors { flex-direction: row; padding: .2rem 1.25rem max(.8rem, env(safe-area-inset-bottom)); }
+  #game .doors .button { flex: 1; min-height: 46px; padding-inline: .5rem; font-size: 1.0625rem; }
+  .slip { top: 0; padding: .55rem .9rem; font-size: 1.0625rem; line-height: 1.3; }
+}
+/* Small screens: the result replaces the question */
+@media (max-width: 760px) and (orientation: portrait), (max-height: 480px) {
+  .slip:has(.told:not(:empty)) .prompt { display: none; }
+  .slip .told:not(:empty) { margin: 0; padding: 0; border: 0; }
+}
+@media (max-height: 480px) {
+  .sheet { top: 66px; max-height: calc(100% - 78px); }
+  .sheet-text { padding: .8rem 1rem .3rem; }
+  .sheet .links { padding: 0 1rem; }
+  .slip { top: 8px; width: min(100cqw - 24px, 24rem); padding: .45rem .8rem; font-size: 1rem; }
+  .room:not(.walk) .doors { flex-direction: row; padding: .1rem 1rem .7rem; }
+  #game .doors .button { flex: 1; min-height: 44px; padding-inline: .4rem; font-size: 1rem; }
+}

@@ -1,0 +1,65 @@
+#game { position: fixed; inset: 0; z-index: 10; overflow: hidden; background: #2A3158; color: var(--ink); touch-action: none; user-select: none; -webkit-user-select: none; }
+#game[hidden] { display: none; }
+#game canvas { position: absolute; inset: 0; display: block; }
+.playing { overflow: hidden; }
+
+#game .button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; border: 2px solid var(--line); border-radius: 3px 6px 4px 7px / 6px 3px 7px 4px; box-shadow: 0 3px 0 rgb(43 34 51 / .45); background: var(--parchment); color: var(--ink); font: 700 1.0625rem/1 'Alegreya Sans', 'Segoe UI', sans-serif; text-decoration: none; }
+#game .button:hover { background: #FFF6DD; }
+#game :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 6px var(--parchment); }
+
+#game #sound { position: static; }
+.corner { position: absolute; z-index: 4; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); display: flex; gap: 10px; }
+
+/* Rooms and landings hide the flying controls */
+#game:not([data-state="flight"]) :is(.map, .card) { visibility: hidden; }
+#game:focus { outline: 0; }
+
+/* Name of the place you are near */
+.card { position: absolute; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); translate: -50% 0; display: flex; align-items: center; gap: 1.25rem; width: max-content; max-width: calc(100vw - 28px); padding: .7rem .7rem .7rem 1.25rem; border: 2px solid var(--line); border-radius: 4px 8px 5px 9px / 8px 4px 9px 5px; box-shadow: 0 4px 0 rgb(43 34 51 / .45); background: var(--parchment); }
+.card[hidden] { display: none; }
+.card p { line-height: 1.25; text-wrap: balance; }
+.card b { display: block; font: 400 1.75rem/1.05 'IM Fell English', Georgia, serif; }
+.card button { background: var(--gold); }
+.card button:hover { background: #F2B85C; }
+
+/* Ribbon map */
+.map { position: absolute; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); translate: -50% 0; width: min(860px, 100vw - 64px); height: 58px; border: solid var(--line); border-width: 2px 0; background: var(--parchment); box-shadow: 0 4px 0 rgb(43 34 51 / .45); }
+.map::before, .map::after { content: ''; position: absolute; z-index: -1; top: 8px; width: 34px; height: 100%; background: #D9C69B; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 42% 50%); }
+.map::before { left: -22px; }
+.map::after { right: -22px; scale: -1 1; }
+.map ol { display: flex; height: 100%; padding: 0; list-style: none; }
+.map li { flex: 1; }
+.map ol::before { content: ''; position: absolute; left: 7%; right: 7%; bottom: 15px; border-top: 2px dashed var(--line); }
+.map button { position: relative; justify-content: center; width: 100%; min-height: 0; height: 100%; padding: 0 0 20px; border-radius: 0; box-shadow: none; background: none; font-size: .9375rem; font-weight: 400; line-height: 1; }
+.map button:hover { background: rgb(230 162 60 / .35); }
+.map button:active { translate: none; }
+.map button::after { content: ''; position: absolute; left: 50%; bottom: 9px; width: 13px; height: 13px; translate: -50% 0; border: 2px solid var(--line); border-radius: 50%; background: var(--parchment); }
+.map [data-seen]::after { border-color: var(--roof); background: var(--gold); }
+.map [aria-current] { font-weight: 700; }
+.marker { position: absolute; left: -19px; bottom: 9px; width: 38px; pointer-events: none; }
+.marker svg { display: block; width: 100%; }
+
+.hint { position: absolute; top: 18px; left: 50%; padding: .5rem .9rem; translate: -50% 0; border-radius: 4px 7px 3px 6px; background: rgb(43 34 51 / .82); color: var(--parchment); font-size: 1.0625rem; line-height: 1.25; text-align: center; text-wrap: balance; pointer-events: none; transition: opacity .5s; }
+.hint.done, #game:not([data-state="flight"]) .hint { opacity: 0; }
+
+/* Clouds that cover the screen between places */
+.sweep { position: absolute; inset: 0; z-index: 5; visibility: hidden; pointer-events: none; }
+.sweep svg { position: absolute; top: -5%; left: -30%; width: 160%; height: 110%; }
+.sweep.plain { background: var(--parchment); }
+.sweep.plain svg { display: none; }
+
+@media (max-width: 760px) {
+  .map { width: calc(100vw - 52px); }
+  .map span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .map [aria-current] span { left: 50%; bottom: 62px; width: max-content; height: auto; padding: .3rem .6rem; translate: -50% 0; border-radius: 3px; clip-path: none; background: var(--parchment); font-size: .9375rem; }
+  .map li:first-child [aria-current] span { left: -14px; translate: none; }
+  .map li:last-child [aria-current] span { right: -14px; left: auto; translate: none; }
+  .map button { padding: 0; }
+  .card { bottom: calc(122px + env(safe-area-inset-bottom)); width: calc(100vw - 28px); justify-content: space-between; }
+  .card p { font-size: 1.0625rem; }
+  .hint { top: 76px; width: max-content; max-width: calc(100vw - 40px); }
+}
+@media (max-height: 480px) {
+  .map { height: 48px; }
+  .card { bottom: calc(74px + env(safe-area-inset-bottom)); padding-block: .4rem; }
+}

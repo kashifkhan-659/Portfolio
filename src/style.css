@@ -1,0 +1,178 @@
+@import '@fontsource/im-fell-english/latin-400.css';
+@import '@fontsource/alegreya-sans/latin-400.css';
+@import '@fontsource/alegreya-sans/latin-700.css';
+
+:root {
+  --ink: #2B2233;
+  --ink-soft: #5C4D4A;
+  --parchment: #EFE3C6;
+  --line: #8A7758;
+  --gold: #E6A23C;
+  --roof: #9C3A34; /* reads at 5.4:1 on parchment; ember alone is 4.2:1 */
+  --moon: #34406B;
+  --gutter: clamp(20px, 6vw, 112px);
+  --hill: clamp(20px, 4vw, 60px);
+}
+
+* { box-sizing: border-box; margin: 0; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  background: var(--parchment);
+  color: var(--ink);
+  font: 400 1.1875rem/1.5 'Alegreya Sans', 'Segoe UI', sans-serif;
+}
+
+h1, h2, h3 {
+  font-family: 'IM Fell English', Georgia, serif;
+  font-weight: 400;
+  line-height: 1;
+  text-wrap: balance;
+}
+
+p { text-wrap: pretty; }
+
+/* Colour spreads into a link the way it spreads over the kingdom. */
+main a {
+  margin-inline: -.15em;
+  padding-inline: .15em;
+  color: inherit;
+  text-decoration: underline 2px var(--line);
+  text-underline-offset: .22em;
+  background: linear-gradient(var(--gold), var(--gold)) no-repeat 0 / 0 100%;
+}
+main a:hover { background-size: 100% 100%; color: var(--ink); }
+
+:focus-visible { outline: 3px solid var(--roof); outline-offset: 3px; }
+.opening :focus-visible, #contact :focus-visible { outline-color: var(--parchment); }
+main:focus { outline: 0; }
+
+button, .actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 0 1.25rem;
+  border: 0;
+  border-radius: 3px 6px 4px 7px / 6px 3px 7px 4px; /* cut by hand */
+  box-shadow: 0 4px 0 rgb(43 34 51 / .45);
+  background: var(--parchment);
+  color: var(--ink);
+  font: 700 1.1875rem/1 'Alegreya Sans', 'Segoe UI', sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+button:hover, .actions a:hover { background: #FFF6DD; }
+button:active, .actions a:active { translate: 0 3px; box-shadow: 0 1px 0 rgb(43 34 51 / .45); }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Opening */
+.opening {
+  position: relative;
+  min-height: 100svh;
+  padding-bottom: calc(var(--hill) + 1.5rem);
+  overflow: hidden;
+  background: #2A3158;
+  color: var(--parchment);
+}
+.scene, .scene svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.scene .cliff { top: auto; height: min(62svh, 88vw); }
+/* On a phone held sideways, keep the bright horizon below the headline. */
+@media (max-height: 500px) { .scene .sky { height: 130%; } }
+.eye-open, .breath { transform-box: fill-box; } /* only the parts moved by CSS; the roar sets its own turning points */
+.eye-open { transform-origin: 50% 50%; transform: scaleY(0); transition: transform .3s cubic-bezier(.2, .7, .2, 1); }
+:is(.watching, .awake) .eye-open { transform: none; }
+:is(.watching, .awake) .eye-closed { visibility: hidden; }
+.roar { visibility: hidden; }
+
+.title { position: relative; padding: clamp(24px, 8svh, 88px) var(--gutter) 0; }
+h1 { margin-left: -.035em; font-size: min(8.6vw, 17svh); line-height: .95; max-width: 6.5em; }
+.headline { margin-top: .8em; font-size: clamp(1.25rem, 1.8vw, 1.75rem); line-height: 1.3; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 1.5rem; }
+#sound { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); min-height: 44px; padding: 0 1rem; font-size: 1.0625rem; }
+#wake { background: var(--gold); }
+#wake:hover { background: #F2B85C; }
+#wake-note:not(:empty) { width: fit-content; max-width: 25em; margin-top: 1.25rem; padding: .7rem 1rem; border-radius: 4px 7px 3px 6px; background: var(--parchment); color: var(--ink); line-height: 1.35; }
+
+/* Plain list */
+main {
+  position: relative;
+  margin-top: calc(-1 * var(--hill));
+  border-radius: 50% 50% 0 0 / var(--hill) var(--hill) 0 0;
+  background: var(--parchment);
+  scroll-margin-top: calc(-1 * var(--hill));
+}
+.intro, .row { margin-inline: var(--gutter); }
+.intro {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0 2rem;
+  padding-block: calc(var(--hill) + 1rem) 1.25rem;
+}
+.intro p { font: 1.5rem/1.25 'IM Fell English', Georgia, serif; }
+.intro nav { display: flex; gap: 1.5rem; }
+.intro nav a, .links a, .email a { display: inline-flex; align-items: center; min-height: 44px; }
+
+.row {
+  display: grid;
+  grid-template-columns: 5fr 7fr;
+  gap: 1rem 4vw;
+  padding-block: clamp(28px, 3vw, 44px);
+  border-top: 1px solid var(--line);
+}
+.row h2, .row h3 { font-size: clamp(2.375rem, 4.4vw, 4rem); }
+.row p + p { margin-top: .6rem; }
+.row div > p:not(.quiet) { max-width: 38em; }
+.row h3 { transition: color .18s; }
+.row:hover h3, .row:target h3 { color: var(--roof); }
+.alias { white-space: nowrap; }
+.quiet, dd { color: var(--ink-soft); }
+.links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.75rem; }
+#raasta { font-size: 1.375rem; }
+#raasta h3 { margin-left: -.03em; font-size: clamp(5.25rem, 12vw, 12rem); line-height: .8; }
+.award { color: var(--roof); font-weight: 700; }
+
+dl { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem 1.5rem; }
+dt { font-weight: 700; }
+dd { line-height: 1.35; }
+
+#contact {
+  padding: calc(var(--hill) + 2.5rem) var(--gutter) 4rem;
+  border-radius: 50% 50% 0 0 / var(--hill) var(--hill) 0 0;
+  background: var(--moon);
+  color: var(--parchment);
+}
+#contact a { text-decoration-color: var(--gold); }
+#contact h2 { font-size: clamp(2.375rem, 4.4vw, 4rem); }
+/* Not the heading face: its 0 looks like an o, which matters in an address. */
+.email { margin-block: .75rem 1.25rem; font-size: min(6.2vw, 5rem); font-variant-numeric: lining-nums; line-height: 1.2; }
+
+@media (min-width: 1000px) {
+  dl { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 760px) {
+  .row { grid-template-columns: 1fr; }
+}
+@media (orientation: portrait) {
+  h1 { font-size: 15.5vw; }
+  .title { padding-top: max(72px, 8svh); } /* clear of the sound button */
+}
+@media (prefers-reduced-motion: no-preference) {
+  .breath { transform-origin: 50% 100%; animation: breathe 4s ease-in-out infinite; }
+  .sleeper-head { animation: nod 4s ease-in-out infinite; }
+  .awake :is(.breath, .sleeper-head) { animation: none; }
+  @keyframes breathe { 45% { transform: scale(1.006, 1.03); } }
+  @keyframes nod { 50% { transform: translateY(-2.5px); } }
+  html { scroll-behavior: smooth; }
+  main a { transition: background-size .18s cubic-bezier(.2, .7, .2, 1); }
+}

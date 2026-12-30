@@ -1,0 +1,55 @@
+  <g class="sleeper" transform="translate(1660 145) scale(.94)">
+    <path fill="#2E2842" d="M10 316C120 296 560 292 690 312C640 344 420 362 230 360C110 358 20 344 10 316Z"/>
+    <g class="breath">
+    <!-- far wing -->
+    <path fill="#7E2A20" d="M424 196C432 128 414 66 376 26C330 36 274 54 236 78L300 176Z"/>
+    <!-- tail, leaving the back -->
+    <path fill="#7E2A20" d="M84 180l-26 -14l4 32zM42 208l-28 -8l10 30zM18 246l-26 0l16 24z"/>
+    <path fill="#B8432F" d="M152 158C70 172 4 232 10 292L130 300Z"/>
+    <!-- body and neck, with shade along the ground -->
+    <path fill="#B8432F" d="M100 314C54 264 66 188 146 160C212 138 292 134 356 152C412 168 450 196 500 206L530 312Z"/>
+    <path fill="#A63A29" d="M250 314C320 300 372 276 404 240L420 314Z"/>
+    <!-- throat -->
+    <path fill="#F0D9B0" d="M524 306L508 256C480 264 444 258 410 238C400 262 396 290 402 312Z"/>
+    <path fill="none" stroke="#D9B98C" stroke-width="3" stroke-linecap="round" d="M458 260Q450 282 454 306M486 262Q480 284 484 306"/>
+    <!-- haunch and hind foot -->
+    <path fill="#A63A29" d="M112 316C84 252 124 196 188 198C252 202 284 252 268 316Z"/>
+    <path fill="#8F3325" d="M214 322C212 300 240 288 270 294C292 298 304 308 302 322Z"/>
+    <path fill="#F0D9B0" d="M288 306l24 10l-20 8zM274 312l22 10l-22 4z"/>
+    <!-- spikes along the neck -->
+    <path fill="#7E2A20" d="M400 168l20 -22l6 34zM428 184l22 -18l4 30z"/>
+    <!-- near wing: membrane, alternate panels, ribs, arm, claw -->
+    <path fill="#CC5A3C" d="M396 200C398 136 372 80 324 44C236 56 128 92 58 158C96 154 120 184 126 230C156 200 192 212 210 256C236 218 272 220 296 250C318 216 356 204 396 200Z"/>
+    <path fill="#BF4F34" d="M324 44C258 90 176 150 126 230C156 200 192 212 210 256C234 176 280 104 324 44ZM324 44C312 110 300 180 296 250C318 216 356 204 396 200C398 136 372 80 324 44Z"/>
+    <path fill="none" stroke="#7E2A20" stroke-width="4" stroke-linecap="round" d="M324 44C258 90 176 150 126 230M324 44C280 104 234 176 210 256M324 44C312 110 300 180 296 250"/>
+    <path fill="#8F3325" d="M410 206C414 136 382 72 326 36C236 46 122 86 58 158C130 104 232 70 318 56C366 90 388 142 380 202Q394 214 410 206Z"/>
+    <path fill="#3A2433" d="M316 46C310 30 318 16 334 12C329 24 332 36 334 46Z"/>
+    </g>
+    <!-- foreleg, folded under the chin -->
+    <path fill="#A63A29" d="M366 268C376 232 420 226 442 254C458 276 478 294 524 300C566 306 604 304 632 308C652 311 656 324 644 330L470 332C410 332 358 314 366 268Z"/>
+    <!-- tail, wrapped round the front -->
+    <path fill="#B8432F" d="M50 212C22 236 8 264 10 292C16 338 100 352 220 352C320 352 396 342 452 312C396 324 320 328 236 324C160 320 104 310 88 282C80 264 86 246 102 232Z"/>
+    <path fill="#A63A29" d="M10 292C16 338 100 352 220 352C320 352 396 342 452 312C390 332 306 340 222 338C120 336 34 326 10 292Z"/>
+    <path fill="#7E2A20" d="M440 322C444 298 466 284 502 286C486 300 482 316 488 336C472 328 456 324 440 322Z"/>
+    <!-- head: turns around 505 275, jaw around 560 288 -->
+    <g class="sleeper-head">
+    <path fill="#4A2A3A" d="M550 200C536 168 510 148 474 140C500 160 514 182 520 208Z"/>
+    <g class="jaw">
+      <path fill="#64201A" d="M556 276H668L656 290L560 300Z"/>
+      <path fill="#F0D9B0" d="M674 277C672 286 667 290 656 294C626 302 580 307 536 306C556 298 570 288 576 270C606 280 646 284 674 277Z"/>
+    </g>
+    <path fill="#B8432F" d="M484 262C478 220 506 190 546 194C572 196 588 208 604 224C624 236 652 234 668 250C676 258 679 268 675 278C646 287 606 285 576 277C572 293 558 305 534 306C504 304 488 288 484 262Z"/>
+    <path fill="#7E2A20" d="M550 226C566 210 592 212 610 232C592 224 570 222 550 226Z"/>
+    <ellipse cx="655" cy="252" rx="5" ry="3" transform="rotate(24 655 252)" fill="#2B2233"/>
+    <path class="eye-closed" fill="none" stroke="#2B2233" stroke-width="5" stroke-linecap="round" d="M562 242Q582 256 602 246"/>
+    <g class="eye-open">
+      <path fill="#E6A23C" d="M556 244C566 224 596 222 610 246C596 258 570 258 556 244Z"/>
+      <path class="pupil" fill="#2B2233" d="M585 228Q594 242 585 256Q576 242 585 228Z"/>
+    </g>
+    <path fill="#CC5A3C" d="M518 228C490 218 462 226 442 244C460 246 468 254 470 266C486 258 502 264 512 282Q524 254 518 228Z"/>
+    <path fill="none" stroke="#7E2A20" stroke-width="3" stroke-linecap="round" d="M514 236L444 244M514 254L471 265"/>
+    <path fill="#2B2233" d="M530 198C506 176 474 164 436 170C466 180 486 196 502 224Z"/>
+    </g>
+    <path fill="#F0D9B0" d="M642 310l24 9l-22 6zM630 318l24 9l-24 4z"/>
+    <g class="roar" fill="none" stroke="#EFE3C6" stroke-width="7" stroke-linecap="round"><path d="M730 170A60 60 0 0 1 730 270"/><path d="M764 146A92 92 0 0 1 764 294"/><path d="M798 122A124 124 0 0 1 798 318"/></g>
+  </g>
