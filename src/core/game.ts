@@ -2,6 +2,7 @@ import { Application, Container, Graphics, type PointData } from 'pixi.js'
 import gsap from 'gsap'
 import '../ui/game.css'
 import { sound } from '../audio/sound.ts'
+import { settle } from '../scenes/wake.ts'
 import { createHud, element } from '../ui/hud.ts'
 import { openRoom, type Room } from '../ui/room.ts'
 import { createDragon } from '../world/dragon.ts'
@@ -19,6 +20,8 @@ const bank = (fill: string, seed: number) => { // a wall of cloud with puffed si
   for (let y = 0, i = 0; y < 1000; i++) { const h = 90 + ((i * 53 + seed) % 70); left += `a${h * 0.62} ${h * 0.6} 0 0 0 ${i % 2 ? 26 : -26} ${h}`; right = `a${h * 0.62} ${h * 0.6} 0 0 0 ${i % 2 ? 26 : -26} ${-h}` + right; y += h }
   return `<svg viewBox="0 0 1600 1000" preserveAspectRatio="none"><path fill="${fill}" d="${left}H1300${right}Z"/></svg>`
 }
+
+const pause = () => new Promise((done) => setTimeout(done))
 
 /** `onClose` gets the id of the list entry to show. */
 export const createGame = async (onClose: (entry: string) => void) => {
@@ -46,7 +49,9 @@ export const createGame = async (onClose: (entry: string) => void) => {
   resize()
   addEventListener('resize', resize)
 
+  await pause()
   const world = createWorld(app, view, calm)
+  await pause()
   const sharp = Math.max(view.base, fit(view.h, view.w)) * app.renderer.resolution * 1.5
   const dragon = await createDragon(sharp)
   const air = new Container(), shadow = new Graphics().ellipse(0, 0, 105, 13).fill({ color: 0x1a1230, alpha: 0.28 })
@@ -62,7 +67,7 @@ export const createGame = async (onClose: (entry: string) => void) => {
 
   const input = createInput(host)
   const camera: Camera = { x: 0, y: 0, zoom: 1 }
-  let state: State = 'closed', flown = false, pilot: Pilot = null, room: { id: PlaceId; close: () => void } | null = null, stepped = false
+  let state: State = 'closed', pilot: Pilot = null, room: { id: PlaceId; close: () => void } | null = null, stepped = false
 
   const set = (next: State) => { state = next; host.dataset.state = next }
   // Goes up when the visitor leaves the game, so that a landing or jump already under way knows to stop.
@@ -256,40 +261,22 @@ export const createGame = async (onClose: (entry: string) => void) => {
     onClose(entry)
   }
 
-  void world.prepare(1200)
-  void world.prepare(2950)
+  // Draw two unseen frames, at the cliff and at the edge of the paint, so shapes, pictures and shaders are ready
+  // before the leap. The pauses keep the page responsive meanwhile.
+  await Promise.all([world.prepare(1200), world.prepare(2950)])
+  for (const x of [1300, 2100]) {
+    await pause()
+    put(x, 420)
+    tick(0)
+    app.render()
+  }
 
   return {
-    /** The dragon on the page raises its head, roars and leaps into the game. Any press skips ahead. */
-    async wake(page: HTMLElement) {
-      if (flown) { open(); return set('flight') }
-      flown = true
-      const find = gsap.utils.selector(page), roar = { mouth: 0 }
-      const reset = () => gsap.set(find('.title > *, #wake, .scene, .sleeper, .sleeper-head, .sleeper-head .jaw, .roar, .roar path'), { clearProps: 'all' })
-      let quit = false // chose the list instead, in the middle of the roar
-      if (!calm) {
-        const show = gsap.timeline()
-          .to(find('.title > :not(.actions), #wake'), { autoAlpha: 0, duration: 0.35 })
-          .to(find('.sleeper-head'), { rotation: 5, svgOrigin: '505 275', duration: 0.3, ease: 'power2.inOut' }, 0.05)
-          .to(find('.sleeper-head'), { rotation: -26, y: -30, svgOrigin: '505 275', duration: 0.6, ease: 'power3.out' })
-          .to(find('.sleeper-head .jaw'), { rotation: 26, svgOrigin: '560 288', duration: 0.14, ease: 'power3.out' }, '-=0.12')
-          .call(() => play('roar'), [], '<')
-          .set(find('.roar'), { visibility: 'visible' }, '<')
-          .fromTo(find('.roar path'), { autoAlpha: 1, x: -46 }, { autoAlpha: 0, x: 34, duration: 0.75, ease: 'power2.out', stagger: 0.14 }, '<')
-          .fromTo(find('.scene'), { x: -5 }, { x: 5, duration: 0.06, ease: 'none', yoyo: true, repeat: 11 }, '<')
-          .to(find('.sleeper-head .jaw'), { rotation: 4, svgOrigin: '560 288', duration: 0.2, ease: 'power2.in' }, '<0.72')
-          .to(find('.sleeper'), { scaleY: 0.88, transformOrigin: '50% 100%', duration: 0.24, ease: 'power2.inOut' }, '<')
-        const list = find('.actions a')[0] as HTMLElement, skip = (e?: Event) => { if (e?.target !== list) show.progress(1) }, leave = () => { quit = true; skip() }
-        list.addEventListener('click', leave)
-        addEventListener('pointerdown', skip)
-        addEventListener('keydown', skip)
-        await show
-        removeEventListener('pointerdown', skip)
-        removeEventListener('keydown', skip)
-        list.removeEventListener('click', leave)
-        if (quit) { flown = false; return void reset() }
-        roar.mouth = 0.5
-      }
+    /** Back in the air where the visitor left off. */
+    resume() { open(); set('flight') },
+    /** From the ledge on the page into the game, then on to the castle by itself. */
+    async leap(page: HTMLElement) {
+      const find = gsap.utils.selector(page), going = under()
       // Line the game's camera up with the page's cliff, so the change of scene is hard to see
       const cliff = find('.cliff')[0].getBoundingClientRect(), { corner: [left, top] = [0, 0], k = 1 } = art[0]
       const scale = Math.max(cliff.width / 2400, cliff.height / 700)
@@ -298,7 +285,7 @@ export const createGame = async (onClose: (entry: string) => void) => {
       camera.zoom = scale / (k * view.base)
       camera.x = left + 2400 * k - ((cliff.right - view.w / 2) * k) / scale
       camera.y = top + 700 * k - ((cliff.bottom - view.h / 2) * k) / scale
-      Object.assign(dragon, { x: 1170, y: 590, vx: 120, vy: -200, size: calm ? 1 : 2, flare: 1, roar: roar.mouth })
+      Object.assign(dragon, { x: 1170, y: 590, vx: 120, vy: -200, size: calm ? 1 : 2, flare: 1, roar: calm ? 0 : 0.5 })
       dragon.face(1)
       set('leap')
       const ease = 'power2.out', duration = calm ? 0.4 : 1.15
@@ -308,14 +295,13 @@ export const createGame = async (onClose: (entry: string) => void) => {
       gsap.to(camera, { zoom: 1, duration: duration * 1.25, ease: 'power2.inOut' })
       gsap.to(dragon, { size: 1, flare: 0, roar: 0, duration, ease: 'power2.inOut' })
       await gsap.to(dragon, { x: 1430, y: 300, vx: 420, vy: 0, duration, ease })
-      reset()
-      if (state !== 'leap') return // skipped to the list meanwhile
+      settle(page)
+      if (!going()) return // skipped to the list meanwhile
       pilot = flyTo(places[0].x - 60, 300, 0.85)
       set('flight')
     },
     /** Opens one place directly, for links such as #raasta. */
     async visit(id: PlaceId) {
-      flown = true
       const { x, y } = places.find((p) => p.id === id)!
       open()
       put(x, y)

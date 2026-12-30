@@ -146,6 +146,8 @@ export const createWorld = (app: Application, view: View, calm: boolean) => {
   // Lightning strikes behind the clearings and lights them up
   const storm = layer(1, 1), strikes = storm.map((side) => side.addChild(new Graphics()))
   const land = layer(1, 1), flags: { points: { x: number; y: number }[]; length: number; lag: number }[] = []
+  // cloud in front as well, so the foot of the cliff is never seen
+  shape(layer(1, 1), `${puffs(-1600, 874, 1560, 130, 18).d}q90 40 120 240V1500H-1600Z`, '#E6D5AE', () => [79, 77, 124])
   shape(layer(1, 1), ridge(1, groundAt, 40), '#E0CC9F', (m) => m.ground)
   const front = layer(1.25, 1.2)
   shape(front, ridge(1.25, (x) => 886 - 10 * Math.sin(x / 260) - 6 * Math.abs(Math.sin(x / 23)) + 160 * (1 - landRise(x / 1.25)), 11), '#DCC99C', (m) => m.front)

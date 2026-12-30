@@ -24,8 +24,10 @@ const watch = ({ clientX, clientY }: PointerEvent) => {
 opening.addEventListener('pointermove', watch)
 opening.addEventListener('pointerdown', watch)
 
-// Get the game ready while the visitor reads, so waking the dragon is instant.
-addEventListener('load', () => setTimeout(() => { game ??= load(); game.catch(() => {}) }, 900))
+// Get the game ready as soon as the page has painted, unless the visitor is saving data.
+let flown = false
+const saving = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData
+if (!saving) requestAnimationFrame(() => setTimeout(() => { game ??= load(); game.catch(() => {}) }))
 
 // Sound stays off until asked for; its code is only fetched then.
 let sounding = false
@@ -40,18 +42,27 @@ $('sound').addEventListener('click', toggleSound)
 $('wake').addEventListener('click', async () => {
   page.classList.add('awake')
   try {
-    await (await (game ??= load())).wake(opening)
+    game ??= load()
+    if (flown) return void (await game).resume()
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const { roar } = await import('./scenes/wake.ts')
+      if (!(await roar(opening))) return
+    }
+    await (await game).leap(opening)
+    flown = true
   } catch (error) {
     console.warn(error)
+    void import('./scenes/wake.ts').then(({ settle }) => settle(opening))
     $('wake-note').textContent = 'This browser cannot show the flight. Everything is in the list below.'
+  } finally {
+    page.classList.remove('awake')
   }
-  page.classList.remove('awake')
 })
 
 // A link such as #raasta opens that place in the game. Without the game, the browser shows its list entry.
 const linked = location.hash.slice(1)
 if (['raven-tower', 'kitchen'].includes(linked) || document.querySelector('article[id="' + CSS.escape(linked) + '"]'))
-  (game = load()).then((made) => made.visit(linked as Parameters<typeof made.visit>[0])).catch(console.warn)
+  (game = load()).then((made) => { flown = true; return made.visit(linked as Parameters<typeof made.visit>[0]) }).catch(console.warn)
 
 $('copy-email').addEventListener('click', async () => {
   const email = document.querySelector('.email')!.textContent!

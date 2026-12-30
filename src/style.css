@@ -31,8 +31,6 @@ h1, h2, h3 {
   text-wrap: balance;
 }
 
-p { text-wrap: pretty; }
-
 /* Colour spreads into a link the way it spreads over the kingdom. */
 main a {
   margin-inline: -.15em;
