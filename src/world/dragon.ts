@@ -1,5 +1,5 @@
-import { Container, MeshRope, Sprite, type PointData } from 'pixi.js'
-import { drawing } from '../core/art.ts'
+import { Container, MeshRope, type PointData } from 'pixi.js'
+import { drawing, picture } from '../core/art.ts'
 import source from './dragon.svg?raw'
 import { clamp, smooth } from './regions.ts'
 
@@ -13,23 +13,27 @@ export type Dragon = Awaited<ReturnType<typeof createDragon>>
 export const createDragon = async (scale: number) => {
   const doc = new DOMParser().parseFromString(source, 'image/svg+xml')
   const box = doc.documentElement.getAttribute('viewBox')!
-  // One group of the drawing, without the groups inside it, turning around a joint
-  const part = async (name: string, x = 0, y = 0, viewBox = box) => {
+  // One group of the drawing, without the groups inside it
+  const alone = (name: string, viewBox = box) => {
     const group = doc.querySelector('.' + name)!.cloneNode(true) as Element
     group.querySelectorAll('g').forEach((inner) => inner.remove())
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">${group.outerHTML}</svg>`
+  }
+  // The same, turning around a joint
+  const part = async (name: string, x = 0, y = 0) => {
     const joint = new Container()
     joint.pivot.set(x, y)
     joint.position.set(x, y)
-    joint.addChild(await drawing(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">${group.outerHTML}</svg>`, scale * SIZE))
+    joint.addChild(await drawing(alone(name), scale * SIZE))
     return joint
   }
-  const [wingFar, legsFar, body, neck, jaw, head, eye, legsNear, wingNear, tailArt] = await Promise.all([
+  const [wingFar, legsFar, body, neck, jaw, head, eye, legsNear, wingNear, texture] = await Promise.all([
     part('wing-far', 308, 286), part('legs-far', 330, 340), part('body'), part('neck', 370, 304), part('jaw', 560, 288),
     part('head', 510, 250), part('eye', 584, 243), part('legs-near', 200, 330), part('wing-near', 292, 282),
-    part('tail', 0, 0, '-350 270 430 104'),
+    picture(alone('tail', '-350 270 430 104'), scale * SIZE),
   ])
   const tailPoints: PointData[] = Array.from({ length: TAIL }, () => ({ x: 0, y: 0 }))
-  const tail = new MeshRope({ texture: (tailArt.children[0] as Sprite).texture, points: tailPoints, width: 104 })
+  const tail = new MeshRope({ texture, points: tailPoints, width: 104 })
 
   head.addChildAt(jaw, 0)
   head.addChild(eye)

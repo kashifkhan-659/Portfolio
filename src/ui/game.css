@@ -23,7 +23,7 @@
 .card button:hover { background: #F2B85C; }
 
 /* Ribbon map */
-.map { position: absolute; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); translate: -50% 0; width: min(860px, 100vw - 64px); height: 58px; border: solid var(--line); border-width: 2px 0; background: var(--parchment); box-shadow: 0 4px 0 rgb(43 34 51 / .45); }
+.map { container-type: inline-size; position: absolute; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); translate: -50% 0; width: min(860px, 100vw - 64px); height: 58px; border: solid var(--line); border-width: 2px 0; background: var(--parchment); box-shadow: 0 4px 0 rgb(43 34 51 / .45); }
 .map::before, .map::after { content: ''; position: absolute; z-index: -1; top: 8px; width: 34px; height: 100%; background: #D9C69B; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 42% 50%); }
 .map::before { left: -22px; }
 .map::after { right: -22px; scale: -1 1; }
@@ -36,7 +36,7 @@
 .map button::after { content: ''; position: absolute; left: 50%; bottom: 9px; width: 13px; height: 13px; translate: -50% 0; border: 2px solid var(--line); border-radius: 50%; background: var(--parchment); }
 .map [data-seen]::after { border-color: var(--roof); background: var(--gold); }
 .map [aria-current] { font-weight: 700; }
-.marker { position: absolute; left: -19px; bottom: 9px; width: 38px; pointer-events: none; }
+.marker { position: absolute; left: -19px; bottom: 9px; width: 38px; pointer-events: none; will-change: transform; } /* a layer of its own, so the map is not repainted every frame */
 .marker svg { display: block; width: 100%; }
 
 .hint { position: absolute; top: 18px; left: 50%; padding: .5rem .9rem; translate: -50% 0; border-radius: 4px 7px 3px 6px; background: rgb(43 34 51 / .82); color: var(--parchment); font-size: 1.0625rem; line-height: 1.25; text-align: center; text-wrap: balance; pointer-events: none; transition: opacity .5s; }

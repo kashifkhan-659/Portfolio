@@ -1,4 +1,4 @@
-import { Application, Container, Graphics, type PointData } from 'pixi.js'
+import { Application, Container, Graphics, type PointData, type WebGLRenderer } from 'pixi.js'
 import gsap from 'gsap'
 import '../ui/game.css'
 import { sound } from '../audio/sound.ts'
@@ -8,6 +8,7 @@ import { openRoom, type Room } from '../ui/room.ts'
 import { createDragon } from '../world/dragon.ts'
 import { WORLD, art, clamp, groundAt, places, regionAt, regions, type PlaceId } from '../world/regions.ts'
 import { createWorld, restOf, type Camera, type View } from '../world/world.ts'
+import { pause } from './art.ts'
 import { createInput } from './input.ts'
 
 type State = 'closed' | 'leap' | 'flight' | 'room' | 'busy'
@@ -21,8 +22,6 @@ const bank = (fill: string, seed: number) => { // a wall of cloud with puffed si
   return `<svg viewBox="0 0 1600 1000" preserveAspectRatio="none"><path fill="${fill}" d="${left}H1300${right}Z"/></svg>`
 }
 
-const pause = () => new Promise((done) => setTimeout(done))
-
 /** `onClose` gets the id of the list entry to show. */
 export const createGame = async (onClose: (entry: string) => void) => {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -31,7 +30,7 @@ export const createGame = async (onClose: (entry: string) => void) => {
   document.body.append(host)
 
   const app = new Application()
-  await app.init({ preference: ['webgl'], antialias: true, autoDensity: true, resolution: Math.min(devicePixelRatio || 1, 2), backgroundAlpha: 1, background: '#EFE3C6', width: innerWidth, height: innerHeight, autoStart: false })
+  await app.init({ preference: ['webgl'], antialias: false, autoDensity: true, resolution: Math.min(devicePixelRatio || 1, 2), backgroundAlpha: 1, background: '#EFE3C6', width: innerWidth, height: innerHeight, autoStart: false })
   app.canvas.setAttribute('aria-hidden', 'true')
   host.append(app.canvas)
 
@@ -128,17 +127,43 @@ export const createGame = async (onClose: (entry: string) => void) => {
     if (input.used) hint.classList.add('done')
     sound.tune(regionAt(dragon.x).id, world.mood, Math.min(1, Math.hypot(dragon.vx, dragon.vy) / 640))
   }
-  // Slow device: after a couple of seconds of late frames, draw fewer pixels and particles
-  let late = 0
-  const pace = (ms: number) => {
-    late = late * 0.985 + (ms > 25 ? 0.015 : 0)
-    if (late < 0.7 || app.renderer.resolution <= 0.75) return
-    app.renderer.resolution = Math.max(0.75, app.renderer.resolution * 0.75)
-    resize()
-    world.lighten()
-    late = 0
+  /** How many ms one frame takes to draw. Graphics chips need a moment to wake up, so it tries until one is fast enough. */
+  const cost = async (enough: number, patience: number) => {
+    const { gl } = app.renderer as WebGLRenderer, pixel = new Uint8Array(4), end = performance.now() + patience
+    let least = Infinity
+    do {
+      await pause()
+      const from = performance.now()
+      app.render()
+      app.render()
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel) // waits until everything is drawn
+      least = Math.min(least, (performance.now() - from) / 2)
+    } while (least > enough && performance.now() < end)
+    return least
   }
-  app.ticker.add(({ deltaMS }) => { tick(Math.min(deltaMS / 1000, 0.05)); pace(deltaMS) })
+  // The picture is as sharp as this device can draw in 8 ms a frame, which keeps the flight smooth. It is chosen while
+  // nobody sees the game, and never has so few pixels that it looks blurred.
+  const best = app.renderer.resolution
+  const sharpen = (ms: number) => {
+    if (ms > 12) world.lighten()
+    let next = Math.max(1, best / 1.5, app.renderer.resolution * Math.sqrt(8 / ms))
+    if (next > best * 0.95) next = best // slightly less would only lose the exact match with the screen's own pixels
+    if (next === app.renderer.resolution) return
+    app.renderer.resolution = next
+    resize()
+  }
+  const suit = async () => sharpen(await cost(8 * (app.renderer.resolution / best) ** 2, 400))
+  // Many late frames in flight: if drawing got slow, for instance on a hot device, draw less. If drawing is fast, then
+  // something else holds the browser back, such as a battery saver, and less detail would not help.
+  let late = 0, measured = -Infinity
+  const pace = async (ms: number) => {
+    late = late * 0.985 + (ms > 25 ? 0.015 : 0)
+    if (late < 0.3 || performance.now() - measured < 20000) return
+    measured = performance.now()
+    const took = await cost(10, 200)
+    if (took > 10) sharpen(took)
+  }
+  app.ticker.add(({ deltaMS }) => { tick(Math.min(deltaMS / 1000, 0.05)); void pace(deltaMS) })
 
   /** Clouds close over the screen, `middle` runs unseen, and they open again. */
   const sweep = async (middle: () => void | Promise<void>) => {
@@ -174,10 +199,25 @@ export const createGame = async (onClose: (entry: string) => void) => {
     await sweep(async () => { await world.prepare(region.stop); if (!going()) return; put(region.stop - 620, 260); pilot = goal; set('flight'); input.reset() })
   }
 
+  /** Out of any room and back into the air. */
+  const rise = () => {
+    room?.close()
+    room = null
+    if (stepped) { stepped = false; history.back() } else if (location.hash) history.replaceState(null, '', location.pathname + location.search)
+    camera.zoom = 1
+    Object.assign(dragon, { flare: 0, vx: 220 * dragon.facing, vy: -240 })
+    follow(0, true)
+    input.reset()
+    pilot = flyTo(dragon.x + 130 * dragon.facing, 300)
+    app.start()
+    set('flight')
+  }
+
   /** Shows a room. Call it while the screen is covered, or before the flight is first seen. */
   const enter = async (id: PlaceId) => {
-    const going = under(), made = (await rooms[`../rooms/${id}.ts`]()).room
+    const going = under(), made = await rooms[`../rooms/${id}.ts`]().then((file) => file.room, console.warn)
     if (!going()) return
+    if (!made) return rise() // the file is out of reach: offline, or replaced by a newer version of the site
     app.stop() // nothing moves out there while a room is open
     // The Back button leaves a room, so each visit adds one step to the history.
     if (!room && location.hash !== '#' + id) { history.pushState(null, '', '#' + id); stepped = true } else history.replaceState(null, '', '#' + id)
@@ -193,7 +233,7 @@ export const createGame = async (onClose: (entry: string) => void) => {
     if (state !== 'flight' || !id) return
     const { x, y } = places.find((p) => p.id === id)!, duration = calm ? 0.01 : 1.2, ease = 'power2.inOut', going = under()
     set('busy')
-    void rooms[`../rooms/${id}.ts`]() // fetch it during the approach
+    rooms[`../rooms/${id}.ts`]().catch(() => {}) // fetch it during the approach
     gsap.delayedCall(duration * 0.8, () => { if (going()) play('land') })
     gsap.to(dragon, { x, y, vx: 0, vy: 0, duration, ease })
     gsap.to(dragon, { flare: 1, duration: duration * 0.6, ease: 'power2.out' })
@@ -213,18 +253,9 @@ export const createGame = async (onClose: (entry: string) => void) => {
     if (state !== 'room') return
     const going = under()
     set('busy')
-    await sweep(() => {
-      if (!going()) return
-      room?.close()
-      room = null
-      if (stepped) { stepped = false; history.back() } else if (location.hash) history.replaceState(null, '', location.pathname + location.search)
-      camera.zoom = 1
-      Object.assign(dragon, { flare: 0, vx: 220 * dragon.facing, vy: -240 })
-      follow(0, true)
-      input.reset()
-      pilot = flyTo(dragon.x + 130 * dragon.facing, 300)
-      app.start()
-      set('flight')
+    await sweep(async () => {
+      if (going()) rise()
+      if (app.renderer.resolution < best) await suit() // the device may just have been busy before
     })
     host.focus({ preventScroll: true })
   }
@@ -270,6 +301,7 @@ export const createGame = async (onClose: (entry: string) => void) => {
     tick(0)
     app.render()
   }
+  await suit()
 
   return {
     /** Back in the air where the visitor left off. */

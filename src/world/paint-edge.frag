@@ -1,14 +1,12 @@
-// Shows the coloured kingdom only where paint has spread, with an uneven, watercolour-like edge.
-in vec2 vTextureCoord;
+// Has the paint reached this pixel? The edge is uneven, like watercolour.
+// It is used three ways: 0 keeps only painted pixels, 1 draws the darker pigment that gathers where the wash ends,
+// and 2 keeps everything, for land that is certainly dry and needs no closer look.
+in vec2 vWorld;
 out vec4 finalColor;
 
-uniform sampler2D uTexture;
-uniform sampler2D uMask;
-uniform highp vec4 uInputSize;
-uniform highp vec4 uOutputFrame;
-uniform highp vec4 uView; // camera x, y, units per pixel
-uniform highp vec2 uHalf; // half the screen
-uniform highp vec4 uMap;  // painting: left, top, 1 / width, 1 / height
+uniform sampler2D uPaint;
+uniform vec4 uMap; // painting: left, top, 1 / width, 1 / height
+uniform float uUse;
 
 float hash(vec2 p) {
   p = fract(p * vec2(0.1031, 0.1030));
@@ -22,11 +20,13 @@ float noise(vec2 p) {
 }
 
 void main() {
-  vec2 world = (vTextureCoord * uInputSize.xy + uOutputFrame.xy - uHalf) * uView.z + uView.xy;
-  float wet = texture(uMask, (world - uMap.xy) * uMap.zw).r;
-  float rough = noise(world / 58.0) * 0.6 + noise(world / 17.0) * 0.3 + noise(world / 6.0) * 0.1 - 0.5;
+  if (uUse > 1.5) { finalColor = vec4(1.0); return; }
+  float wet = texture(uPaint, (vWorld - uMap.xy) * uMap.zw).r;
+  if (wet < 0.004) discard;
+  finalColor = vec4(1.0);
+  if (wet > 0.996) { if (uUse > 0.5) discard; return; } // dry
+  float rough = noise(vWorld / 58.0) * 0.6 + noise(vWorld / 17.0) * 0.3 + noise(vWorld / 6.0) * 0.1 - 0.5;
   float edge = wet + rough * 0.7 * smoothstep(0.0, 0.12, wet) * (1.0 - smoothstep(0.88, 1.0, wet));
-  vec4 colour = texture(uTexture, vTextureCoord);
-  colour.rgb *= 1.0 - 0.16 * (smoothstep(0.48, 0.5, edge) - smoothstep(0.52, 0.7, edge)); // pigment gathers where the wash ends
-  finalColor = colour * smoothstep(0.47, 0.5, edge);
+  if (edge < 0.485) discard;
+  if (uUse > 0.5) finalColor = vec4(0.0, 0.0, 0.0, 0.17 * (1.0 - smoothstep(0.52, 0.7, edge)));
 }

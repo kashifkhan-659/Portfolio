@@ -39,7 +39,7 @@ export const createHud = (host: HTMLElement, on: { jump: (id: string) => void; l
       const region = regionAt(x), index = regions.indexOf(region)
       // stops are evenly spaced, so the marker moves by share of each region
       const share = (index + Math.min(1, Math.max(0, (x - region.x) / region.width))) / regions.length
-      marker.style.transform = `translateX(${share * map.clientWidth}px) scaleX(${facing})`
+      marker.style.transform = `translateX(${share * 100}cqw) scaleX(${facing})`
       if (region.id !== here || seen.size !== marked) {
         here = region.id
         marked = seen.size

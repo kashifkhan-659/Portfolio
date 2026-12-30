@@ -38,7 +38,7 @@ export const createWeather = (view: View, calm: boolean) => {
   return {
     root,
     /** Halves the particles, for slow devices. */
-    lighten() { for (const { node, specks } of groups) for (const { node: gone } of specks.splice(Math.ceil(specks.length / 2))) { node.removeChild(gone); gone.destroy() } },
+    lighten() { for (const { kind, node, specks } of groups) for (const { node: gone } of specks.splice(kind.count / 2)) { node.removeChild(gone); gone.destroy() } },
     update(dt: number, camera: Camera, mood: Mood) {
       clock += dt
       const s = view.base * camera.zoom, w = view.w / s + 120, h = view.h / s + 120
@@ -69,7 +69,7 @@ export const createWeather = (view: View, calm: boolean) => {
 export const createFlock = (x: number, y: number, count: number, color: string, size: number) => {
   const node = new Container()
   const birds = Array.from({ length: count }, (_, i) => {
-    const bird = new Container(), wings = new Graphics().moveTo(0, 0).quadraticCurveTo(-13, -15, -30, -9).quadraticCurveTo(-15, -4, 0, 5).quadraticCurveTo(15, -4, 30, -9).quadraticCurveTo(13, -15, 0, 0).fill(color)
+    const bird = new Container(), wings = new Graphics().moveTo(0, 0).quadraticCurveTo(-13, -15, -30, -9).quadraticCurveTo(-15, -4, 0, 5).quadraticCurveTo(15, -4, 30, -9).quadraticCurveTo(13, -15, 0, 0).fill(color).stroke({ width: 3, color, alpha: 0.5, join: 'bevel' })
     bird.addChild(wings, new Graphics().ellipse(0, 1, 4, 9).fill(color))
     bird.scale.set(size * (0.8 + (i % 3) * 0.2))
     node.addChild(bird)
