@@ -87,3 +87,7 @@
   .room:not(.walk) .doors { flex-direction: row; padding: .1rem 1rem .7rem; }
   #game .doors .button { flex: 1; min-height: 44px; padding-inline: .4rem; font-size: 1rem; }
 }
+/* The castle has no text sheet that keeps the box away from the buttons in the corner, which take 255px */
+@media (max-width: 1020px) and (orientation: landscape), (min-width: 761px) and (max-width: 1020px) {
+  .walk .slip { left: 14px; width: min(100cqw - 284px, 30rem); translate: none; }
+}
