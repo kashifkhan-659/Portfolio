@@ -4,6 +4,7 @@ import { projects, type Project } from '../data/portfolio.ts'
 import type { PlaceId } from '../world/regions.ts'
 import type { Effect } from '../audio/sound.ts'
 import { esc } from './plain-list.ts'
+import type { Album } from './pictures.ts'
 import { element } from './hud.ts'
 
 type RoomTools = {
@@ -22,10 +23,10 @@ export type Room = {
   where: string
   /** What to do here, in one or two short sentences. */
   prompt: string
-  /** SVG drawn on a 1000 by 760 stage. It may run past the edges to fill wide or tall screens. */
+  /** The room's pictures, with its background. */
+  album: Album
+  /** SVG drawn over the background, on a stage of 1000 by 760. */
   scene: string
-  /** Colours behind the drawing: above it and below it. */
-  ground: [string, string]
   /** HTML placed over the drawing. Position it with `at`. */
   props?: string
   /** SVG drawn above the props, on the same stage. */
@@ -56,13 +57,13 @@ export const openRoom = (host: HTMLElement, id: PlaceId, room: Room, { leave, ..
   const view = element(`
     <div class="room${room.walk ? ' walk' : ''}" role="dialog" tabindex="-1" aria-label="${esc(project?.name ?? room.where)}" data-room="${id}">
       <div class="room-area">
-        <div class="stage"><svg viewBox="0 0 1000 760" aria-hidden="true">${room.scene}</svg>${room.props ?? ''}${room.over ? `<svg class="over" viewBox="0 0 1000 760" aria-hidden="true">${room.over}</svg>` : ''}</div>
+        <div class="stage">${room.album.backs.map(({ src, box: [x, y, w] }) => `<img class="back" src="${src}" alt="" style="left:${x / 10}%;top:${y / 7.6}%;width:${w / 10}%">`).join('')}<svg viewBox="0 0 1000 760" aria-hidden="true">${room.scene}</svg>${room.props ?? ''}${room.over ? `<svg class="over" viewBox="0 0 1000 760" aria-hidden="true">${room.over}</svg>` : ''}</div>
         <div class="slip"><p class="prompt">${room.prompt}</p><div class="told" role="status"></div>${project ? '<p class="demo">Demo<span> with made-up examples</span></p>' : ''}</div>
       </div>
       <article class="sheet">${room.walk ? '' : `<div class="sheet-text" role="region" aria-label="About this place" tabindex="0"><p class="where">${esc(room.where)}</p>${project ? about(project) : (room.about ?? '')}</div>`}
         ${project ? linksOf(project) : (room.links ?? '')}<div class="doors">${room.next ? `<button type="button" class="button next">${esc(room.next.label)}</button>` : ''}<button type="button" class="button take-off">Take off</button></div></article>
     </div>`)
-  view.style.background = `linear-gradient(${room.ground[0]} 50%, ${room.ground[1]} 50%)`
+  view.style.background = `linear-gradient(${room.album.ground[0]} 50%, ${room.album.ground[1]} 50%)`
   host.append(view)
   view.querySelector('.take-off')!.addEventListener('click', leave)
   view.querySelector('.next')?.addEventListener('click', () => tools.go(room.next!.id))

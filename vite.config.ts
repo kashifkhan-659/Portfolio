@@ -4,6 +4,7 @@ import { owner, projects } from './src/data/portfolio.ts'
 import { esc, plainList } from './src/ui/plain-list.ts'
 
 export default defineConfig({
+  build: { assetsInlineLimit: 0 }, // small pictures stay files of their own, so they load with their room and not before
   plugins: [
     {
       name: 'fill-page',

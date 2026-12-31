@@ -3,6 +3,7 @@ import '../ui/game.css'
 import { sound } from '../audio/sound.ts'
 import { frame, layDown, roar } from '../scenes/opening.ts'
 import { createHud, element } from '../ui/hud.ts'
+import { ready } from '../ui/pictures.ts'
 import { openRoom, type Room } from '../ui/room.ts'
 import { createDragon } from '../world/dragon.ts'
 import { WORLD, clamp, groundAt, places, regionAt, regions, up, type PlaceId } from '../world/regions.ts'
@@ -14,7 +15,7 @@ import { createStage } from './stage.ts'
 type State = 'closed' | 'asleep' | 'waking' | 'leap' | 'flight' | 'room' | 'busy'
 type Pilot = (() => Point | null) | null // steers for the visitor until it returns null
 
-const rooms = import.meta.glob<{ room: Room }>(['../rooms/*.ts', '!../rooms/people.ts'])
+const rooms = import.meta.glob<{ room: Room }>('../rooms/*.ts')
 
 const bank = (fill: string, seed: number) => { // a wall of cloud with puffed sides
   let left = 'M300 0', right = ''
@@ -33,6 +34,7 @@ export const createGame = async (page: HTMLElement, onClose: (entry: string) => 
   stage.canvas.setAttribute('aria-hidden', 'true')
   host.append(stage.canvas)
 
+  let state: State = 'closed'
   // The kingdom shows at least 960 units across and 900 up, so phones see less width and more sky.
   const view: View = { w: 0, h: 0, base: 1, foot: 0 }
   const footOf = (w: number, h: number) => (h > w ? 150 : h > 600 ? 78 : 0) // room for the map and cards
@@ -61,7 +63,7 @@ export const createGame = async (page: HTMLElement, onClose: (entry: string) => 
 
   const input = createInput(host)
   const camera: Camera = { x: 0, y: 0, zoom: 1, page: 0 }
-  let state: State = 'closed', pilot: Pilot = null, room: { id: PlaceId; close: () => void } | null = null, stepped = false
+  let pilot: Pilot = null, room: { id: PlaceId; close: () => void } | null = null, stepped = false
 
   const set = (next: State) => { state = next; host.dataset.state = next }
   // Goes up when the visitor leaves the game, so that a landing or jump already under way knows to stop.
@@ -211,6 +213,7 @@ export const createGame = async (page: HTMLElement, onClose: (entry: string) => 
   /** Shows a room. Call it while the screen is covered, or before the flight is first seen. */
   const enter = async (id: PlaceId) => {
     const going = under(), made = await rooms[`../rooms/${id}.ts`]().then((file) => file.room, console.warn)
+    if (made) await ready(made.album.all)
     if (!going()) return
     if (!made) return rise() // the file is out of reach: offline, or replaced by a newer version of the site
     stage.stop() // nothing moves out there while a room is open
@@ -228,7 +231,7 @@ export const createGame = async (page: HTMLElement, onClose: (entry: string) => 
     if (state !== 'flight' || !id) return
     const { x, y } = places.find((p) => p.id === id)!, duration = calm ? 0.01 : 1.2, ease = 'power2.inOut', going = under()
     set('busy')
-    rooms[`../rooms/${id}.ts`]().catch(() => {}) // fetch it during the approach
+    rooms[`../rooms/${id}.ts`]().then((file) => ready(file.room.album.all), () => {}) // fetch it during the approach
     gsap.delayedCall(duration * 0.8, () => { if (going()) play('land') })
     gsap.to(dragon, { x, y, vx: 0, vy: 0, duration, ease })
     gsap.to(dragon, { flare: 1, duration: duration * 0.6, ease: 'power2.out' })

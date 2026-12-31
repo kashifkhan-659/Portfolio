@@ -421,6 +421,8 @@ class Blocks:
         first, last = rgb(colour), rgb(end or colour)
         for i, (x, y, z, r) in enumerate(s):
             ahead = Vector(s[min(i + 1, count - 1), :3] - s[max(i - 1, 0), :3]).normalized()
+            if abs(side.dot(ahead)) > .999:  # it points straight at or away from the viewer
+                side = Vector((1, 0, 0))
             side = (side - ahead * side.dot(ahead)).normalized()
             up = ahead.cross(side)
             for j in range(sides):

@@ -1,30 +1,27 @@
 import gsap from 'gsap'
 import { at, type Room } from '../ui/room.ts'
-import { person } from './people.ts'
+import { album } from '../ui/pictures.ts'
+import places from './pictures/tumblepop/places.json'
 
 // A tiny stage in the spirit of TumblePop: pull ghosts into the vacuum, then throw them at the others. All art is new.
-const COLORS = ['#F6E4C2', '#E58A7A', '#8FD0C0']
-const ghost = (i: number) => `<g class="ghost"><g class="face"><path fill="${COLORS[i % 3]}" d="M-34 34V-6C-34 -30 -18 -44 0 -44C18 -44 34 -30 34 -6V34L23 23L11 34L0 23L-11 34L-23 23Z"/><path fill="#3B2438" d="M-16 -10a5.5 7 0 1 0 11 0a5.5 7 0 1 0 -11 0ZM7 -10a5.5 7 0 1 0 11 0a5.5 7 0 1 0 -11 0Z"/></g></g>`
-const machine = (x: number, screen: string, side: string) => `<path fill="${side}" d="M${x} 640V300L${x + 26} 266H${x + 150}V640Z"/><path fill="#2A1830" d="M${x + 14} 626V310H${x + 136}V626Z"/><path class="screen" fill="${screen}" d="M${x + 28} 326h94v92h-94z"/><path fill="${side}" d="M${x + 6} 452H${x + 154}L${x + 140} 484H${x + 8}Z"/><path fill="#FFCF6B" d="M${x + 40} 466a7 7 0 1 0 14 0a7 7 0 1 0 -14 0ZM${x + 70} 466a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z"/><path fill="#E58A7A" d="M${x + 100} 466a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z"/>`
-const bulbs = (y: number) => Array.from({ length: 34 }, (_, i) => { const x = -1160 + i * 100, k = ((x + 2000) % 500) / 500; return `<circle class="bulb" cx="${x}" cy="${y + 4 * 46 * k * (1 - k)}" r="13" fill="${['#FFCF6B', '#E58A7A', '#8FD0C0'][i % 3]}"/>` }).join('')
+const pictures = album('tumblepop', places)
+/** A picture around its own middle, or around another point, so that it can be moved and turned. */
+const centred = (name: 'ghost-0' | 'ghost-1' | 'ghost-2' | 'hero' | 'nozzle', x?: number, y?: number) => { const [l, t, w, h] = places[name]; return pictures.image(name, -(x ?? l + w / 2), -(y ?? t + h / 2)) }
+const ghost = (i: number) => `<g class="ghost">${centred(`ghost-${(i % 3) as 0 | 1 | 2}`)}</g>`
+
+// The lamps on their strings glow by turns
+const bulbs = () => places.lamps.flatMap((x, i, all) => (i % 2 ? [] : [`<circle class="bulb" cx="${x}" cy="${all[i + 1]}" r="52" fill="url(#shine)" opacity="0"/>`])).join('')
 
 export const room: Room = {
   where: 'Arcade tavern',
   prompt: 'Hold anywhere to pull ghosts in. Let go to throw them at the others.',
-  ground: ['#4A2B4D', '#2C1A33'],
-  scene: `
-    <path fill="#5B3559" d="M-2000 -1500h5000v2160h-5000z"/><path fill="#E9BE84" d="M-2000 -40h5000v420h-5000z"/><path fill="#C4915F" d="M-2000 -40h5000v30h-5000zM-2000 356h5000v24h-5000z"/>
-    <path fill="#3B2438" d="${[-900, -580, -260, 40, 340, 640, 940, 1240, 1560, 1880].map((x) => `M${x} -1500h22v1900h-22z`).join('')}M-2000 -60h5000v22h-5000zM-2000 376h5000v24h-5000z"/>
-    ${[-440, 160, 460, 760, 1360].map((x) => `<path fill="#3B2438" d="M${x - 2} 74h108v150h-108z"/><path class="pane" fill="#FFCF6B" d="M${x + 8} 84h88v130h-88z"/><path fill="none" stroke="#3B2438" stroke-width="6" d="M${x + 52} 84v130M${x + 8} 149h88"/>`).join('')}
-    <path fill="#6E3A60" d="M-2000 400h5000v240h-5000z"/><path fill="#5B2F50" d="M-2000 470h5000v6h-5000zM-2000 556h5000v6h-5000z"/>
-    <path fill="none" stroke="#3B2438" stroke-width="5" d="${Array.from({ length: 8 }, (_, i) => `M${-1500 + i * 500} -10q250 184 500 0`).join('')}"/>${bulbs(-2)}
-    ${machine(-170, '#8FD0C0', '#9A3F48')}${machine(-350, '#E58A7A', '#3F5A7A')}${machine(1020, '#E58A7A', '#3F5A7A')}${machine(1200, '#8FD0C0', '#9A3F48')}
-    <path fill="#8C5F43" d="M-2000 636h5000v900h-5000z"/><path fill="#74492F" d="M-2000 636h5000v14h-5000zM-2000 700h5000v5h-5000zM-2000 744h5000v6h-5000z"/>
-    <path fill="#A8774C" d="M130 330h210v20h-210zM660 330h210v20h-210z"/><path fill="#74492F" d="M130 344h210v8h-210zM660 344h210v8h-210zM150 352h14v26h-14zM306 352h14v26h-14zM680 352h14v26h-14zM836 352h14v26h-14z"/>
-    <path id="pull" fill="#FFF6DD" opacity="0" d="M0 0L-150 -470H150Z"/>
+  album: pictures,
+  scene: `<defs><linearGradient id="draught" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#D9FFF4" stop-opacity=".95"/><stop offset="1" stop-color="#D9FFF4" stop-opacity="0"/></linearGradient><radialGradient id="shine"><stop offset="0" stop-color="#FFE9B0" stop-opacity=".75"/><stop offset="1" stop-color="#FFE9B0" stop-opacity="0"/></radialGradient></defs>
+    ${bulbs()}
+    <path id="pull" fill="url(#draught)" opacity="0" d="M-20 0L-150 -470H150L20 0Z"/>
     <g id="ghosts">${[0, 1, 2, 3, 4, 5].map(ghost).join('')}</g>
-    <g id="hero">${person({ x: 0, y: 0, k: 0.92, skin: '#C98F6B', hairShape: 'short', hair: '#9A3F48', top: '#3F5A7A', shade: '#334A66', trim: '#FFCF6B', legs: '#3B2438', under: '<path fill="#8FD0C0" d="M-58 -152q0 -16 16 -16h18v98h-18q-16 0 -16 -16z"/><path fill="#6FB0A2" d="M-58 -112h34v10h-34z"/>' })}</g>
-    <g id="nozzle"><path fill="none" stroke="#3F5A7A" stroke-width="16" stroke-linecap="round" d="M-30 -10L0 6"/><circle cx="0" cy="4" r="10" fill="#C98F6B"/><path fill="none" stroke="#3B2438" stroke-width="13" stroke-linecap="round" d="M0 0V-44"/><path fill="#8FD0C0" d="M-13 -40L-30 -84H30L13 -40Z"/><path fill="#6FB0A2" d="M4 -40L12 -84H30L13 -40Z"/></g>
+    <g id="hero"><ellipse cx="0" cy="2" rx="54" ry="9" fill="#1E0F1C" opacity=".45"/>${centred('hero', 500, 712)}</g>
+    <g id="nozzle">${centred('nozzle', 550, 616)}</g>
     <g id="bursts"></g>`,
   props: `<button type="button" class="arcade" ${at(0, 0, 1000, 760)} aria-label="Hold to pull ghosts in, let go to throw. On a keyboard: arrow keys move, hold Space to pull, let go to throw."></button>`,
 
@@ -105,7 +102,7 @@ export const room: Room = {
     pad.addEventListener('blur', () => { keys.clear(); release() })
     reset()
     gsap.ticker.add(tick)
-    const lamps = calm ? null : gsap.to(stage.querySelectorAll('.bulb'), { opacity: 0.55, duration: 0.8, yoyo: true, repeat: -1, stagger: { each: 0.11, from: 'random' } })
+    const lamps = calm ? null : gsap.to(stage.querySelectorAll('.bulb'), { opacity: 1, duration: 0.9, yoyo: true, repeat: -1, stagger: { each: 0.11, from: 'random' } })
     return () => { gsap.ticker.remove(tick); lamps?.kill(); gsap.killTweensOf(reset) }
   },
 }

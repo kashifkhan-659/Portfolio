@@ -39,14 +39,19 @@ const toggleSound = async () => {
 $('sound').addEventListener('click', toggleSound)
 
 $('wake').addEventListener('click', async () => {
+  if (page.classList.contains('awake')) return // a double click
   page.classList.add('awake')
   scrollTo(0, 0)
   const patience = setTimeout(() => { $('wake-note').textContent = 'The dragon is waking up…' }, 500)
+  let left = false // for the list, while the game was still loading
+  const list = opening.querySelector('.actions a')!, leave = () => { left = true }
+  list.addEventListener('click', leave)
   try {
     const made = await (game ??= load())
     clearTimeout(patience)
     $('wake-note').textContent = ''
-    await made.fly()
+    list.removeEventListener('click', leave)
+    if (left) made.doze(); else await made.fly()
   } catch (error) {
     clearTimeout(patience)
     console.warn(error)
