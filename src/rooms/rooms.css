@@ -34,4 +34,5 @@
 .jar b { font: 700 clamp(.75rem, 1.62cqw, 1.25rem)/1.05 'Alegreya Sans', sans-serif; }
 .jar small { margin-top: .2em; color: var(--ink-soft); font-size: clamp(.6875rem, 1.12cqw, .875rem); line-height: 1.1; }
 @media (hover: hover) { .stage > .jar:hover .tag { background: #F6D9A0; } }
-@container (max-width: 760px) { .jar small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+/* On small screens the letters stay readable, so the label takes more of the jar */
+@container (max-width: 760px) { .jar .tag { inset: 36% 4% 5%; } .jar b { line-height: 1; } .jar small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }

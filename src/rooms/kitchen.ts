@@ -35,7 +35,7 @@ export const room: Room = {
   over: `<ellipse id="shade" cx="0" cy="${FLOOR + 4}" rx="44" ry="8" fill="#1B1212" opacity=".35"/>${traveller}${pictures.image('pillar-0')}${pictures.image('pillar-1')}`,
   props: `${pictures.cut('stand')}${pictures.cut('pot')}${pictures.cut('mirror')}${skills.map((_, i) => { const [x, y] = jarAt(i), [x0, y0] = jarAt(7); return pictures.cut('jar', `jar-${i}`, x - x0, y - y0) }).join('')}
     <button type="button" data-x="482" data-do="hall" data-thing="#cut-stand" ${at(370, 440, 226, 220)}><span class="hint-label">Raasta’s scroll<span class="sr-only">: meet the heralds in the throne hall</span></span></button>
-    ${skills.map((s, i) => { const [x, y] = jarAt(i), used = s.usedIn.map(nameOf); return `<button type="button" class="jar" data-x="${x + 76}" data-jar="${i}" data-thing="#cut-jar-${i}" ${at(x, y, JAR.w, JAR.h)}><span class="tag"><b>${esc(s.name)}</b> <span class="sr-only">used in</span> <small>${esc(used.join(', '))}</small></span></button>` }).join('')}
+    ${skills.map((s, i) => { const [x, y] = jarAt(i), used = s.usedIn.map(nameOf); return `<button type="button" class="jar" data-x="${x + 76}" data-jar="${i}" data-thing="#cut-jar-${i}" ${at(x, y, JAR.w, JAR.h)}><span class="tag"><b>${esc(s.name).replace(/([a-z])(?=[A-Z])/g, '$1<wbr>')}</b> <span class="sr-only">used in</span> <small>${esc(used.join(', '))}</small></span></button>` }).join('')}
     <button type="button" data-x="2872" data-do="pot" data-thing="#cut-pot" ${at(2890, 330, 220, 250)}><span class="hint-label">Look in the pot</span></button>
     <button type="button" data-x="3190" data-do="mirror" data-thing="#cut-mirror" ${at(3232, 70, 196, 566)}><span class="hint-label">Look in the mirror</span></button>`,
 
