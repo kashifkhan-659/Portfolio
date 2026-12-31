@@ -32,7 +32,7 @@ export const roar = async (dragon: Dragon, camera: Camera, canvas: HTMLElement, 
     .to(dragon, { sleep: 0, flare: 1, y: BED.y - 34, duration: 0.6, ease: 'power2.inOut' }, 0.55)
     .to(dragon, { roar: 1, duration: 0.14, ease: 'power3.out' }, 0.92)
     .call(() => { play('roar'); breath() }, [], 0.96)
-    .fromTo(canvas, { x: -4 }, { x: 4, duration: 0.05, ease: 'none', yoyo: true, repeat: 11, clearProps: 'transform' }, 0.96)
+    .fromTo(canvas, { x: -4 }, { x: 4, duration: 0.05, ease: 'none', yoyo: true, repeat: 10, immediateRender: false, clearProps: 'transform' }, 0.96) // an even repeat ends on x: 4, where clearProps puts the canvas back
     .to(dragon, { roar: 0, duration: 0.22, ease: 'power2.in' }, 1.62)
     .to(dragon, { y: BED.y - 18, duration: 0.2, ease: 'power2.inOut' }, 1.62) // ready to jump
   let stays = true
