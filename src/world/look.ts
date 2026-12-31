@@ -1,5 +1,5 @@
 // How everything in the kingdom looks: an ink drawing on parchment until the paint arrives, then coloured and lit.
-import { Color, DoubleSide, LineBasicMaterial, MeshLambertMaterial, ShaderChunk, ShaderMaterial, Vector3, Vector4, type IUniform, type Material, type Texture } from 'three'
+import { Color, DoubleSide, LineBasicMaterial, MeshLambertMaterial, ShaderChunk, Vector3, Vector4, type IUniform, type Material, type Texture } from 'three'
 
 /** Values that every material shares. */
 export const shared = {
@@ -91,7 +91,7 @@ type Options = {
   /** Moves in the wind. */
   sway?: keyof typeof SWAYS
 }
-const SWAYS = { none: 0, grass: 1, flag: 2, banner: 3 }
+const SWAYS = { none: 0, grass: 1, flag: 2, banner: 3, hang: 4, wings: 5 }
 const SWAY = /* glsl */`
 #include <begin_vertex>
 if (uSway > .5) {
@@ -104,6 +104,11 @@ if (uSway > .5) {
   else if (uSway < 2.5) {
     transformed.y += (sin(uTime * 4.6 - position.x * 5.5 + root.x * 3.) * .09 - .05) * position.x;
     transformed.z += sin(uTime * 3.9 - position.x * 4.2 + root.x) * .16 * position.x;
+  } else if (uSway > 4.5) {
+    transformed.y += (sin(uTime * 8. + root.x * .4) * .75 + .15) * abs(position.z);
+  } else if (uSway > 3.5) {
+    transformed.x += sin(uTime * 1.7 + root.x * 2.3) * .085 * position.y;
+    transformed.z += sin(uTime * 1.3 + root.x * 1.1) * .05 * position.y;
   } else {
     transformed.x -= sin(uTime * 1.1 - position.y * 1.7) * .03 * position.y;
     transformed.z -= sin(uTime * 1.6 - position.y * 2.4) * .05 * position.y;
@@ -166,24 +171,4 @@ export const skin = (map: Texture) => {
         outgoingLight = outgoingLight * 1.1 + diffuseColor.rgb * .11 + reflectedLight.indirectDiffuse * rim * 2.4; // never lost in the dark
         #include <opaque_fragment>`)
   })
-}
-
-/** A flat picture that stands in the kingdom like a paper cut-out. \`coloured\` 1 appears with the paint, 0 is wiped away by it. */
-export const cutout = (map: Texture, coloured: number, light = false) => {
-  const material = new ShaderMaterial({
-    uniforms: { ...shared, uPicture: { value: map }, uColoured: { value: coloured }, uStrength: { value: 1 }, uLight: { value: Number(light) } },
-    vertexShader: 'varying vec2 vUv; varying vec3 vPlace; void main() { vUv = uv; vec4 at = modelMatrix * vec4(position, 1.); vPlace = at.xyz; gl_Position = projectionMatrix * viewMatrix * at; }',
-    fragmentShader: `${WASH}
-      uniform sampler2D uPicture; uniform float uColoured, uStrength, uLight; varying vec2 vUv;
-      void main() {
-        vec4 c = texture2D(uPicture, vUv);
-        vec2 wet = wash();
-        c *= mix(1. - wet.x, wet.x * (1. - wet.y), uColoured) * uStrength;
-        if (c.a < .004) discard;
-        gl_FragColor = linearToOutputTexel(vec4(c.rgb / c.a, 1.)) * c.a;
-        gl_FragColor.a *= 1. - uLight; // light adds to what is behind it
-      }`,
-    transparent: true, depthWrite: false, premultipliedAlpha: true,
-  })
-  return material
 }

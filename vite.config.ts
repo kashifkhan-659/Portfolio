@@ -3,8 +3,6 @@ import { defineConfig } from 'vite'
 import { owner, projects } from './src/data/portfolio.ts'
 import { esc, plainList } from './src/ui/plain-list.ts'
 
-const art = (path: string) => readFileSync(`src/${path}.svg`, 'utf8')
-
 export default defineConfig({
   plugins: [
     {
@@ -16,8 +14,6 @@ export default defineConfig({
           name: esc(owner.name),
           headline: esc(owner.headline),
           summary: esc(`${owner.education}. Projects: ${projects.map((p) => p.name).join(', ')}.`),
-          // The cliff is the same drawing the flight uses, with the sleeping dragon added on top.
-          openingArt: art('scenes/opening-sky') + art('world/places/cliff').replace('<svg', '<svg class="cliff" preserveAspectRatio="xMaxYMax slice"').replace('</svg>', art('scenes/sleeping-dragon') + '</svg>'),
           plainList: plainList(),
         }
         const filled = html.replace(/{{(\w+)}}/g, (_, slot) => {
@@ -27,7 +23,7 @@ export default defineConfig({
         // Fetch the code and the models for the first flight along with the page, instead of piece by piece afterwards.
         const chunks = Object.values(bundle).filter((file) => file.type === 'chunk'), first = new Set<string>()
         const add = (file: string) => { if (!first.has(file)) { first.add(file); chunks.find((c) => c.fileName === file)?.imports.forEach(add) } }
-        for (const { name, fileName, isEntry } of chunks) if (!isEntry && ['game', 'wake'].includes(name)) add(fileName)
+        for (const { name, fileName, isEntry } of chunks) if (!isEntry && name === 'game') add(fileName)
         const models = Object.keys(bundle).filter((file) => /\/(castle|dragon|nature)-[^/]*\.(bin|webp)$/.test(file))
         const link = (attrs: Record<string, string | true>) => ({ tag: 'link', attrs: { crossorigin: true, fetchpriority: 'low', ...attrs }, injectTo: 'head' as const })
         return { html: filled, tags: [...[...first].map((file) => link({ rel: 'modulepreload', href: '/' + file })), ...models.map((file) => link({ rel: 'preload', as: 'fetch', href: '/' + file }))] }

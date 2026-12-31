@@ -12,7 +12,7 @@ export const random = (a = 0, b = 1) => { seed = (seed * 16807) % 2147483647; re
 
 /** Height of the land where nothing disturbs it. */
 export const PLAIN = 0.88
-const patches = art.flatMap(({ x, z = 0, patch }) => (patch ? [[x / 100 + patch[0], x / 100 + patch[1], z + patch[2], z + patch[3]]] : []))
+const patches = art.map(({ x, z, patch }) => [x / 100 + patch[0], x / 100 + patch[1], z + patch[2], z + patch[3]])
 /** How far a point lies inside a landmark's own patch of land; negative is outside. */
 const inside = (x: number, z: number) => Math.max(-99, ...patches.map(([l, r, b, f]) => Math.min(x - l, r - x, z - b, f - z)))
 /** Height of the open land. */
@@ -22,9 +22,10 @@ const landAt = (x: number, z: number) => {
   const open = near + rolling * smooth(clamp((Math.abs(z) - 1) / 6)) + 0.05 * Math.max(0, -z - 6)
   return open + (PLAIN - open) * smooth(clamp(1 + deep / 3)) - (deep > 1 ? 0.7 : 0.06 * clamp(deep * 3))
 }
-/** The road runs through the whole kingdom, with a branch to the castle's own path. */
+/** The road runs through the whole kingdom, with a branch to the path of each landmark. */
 const roadAt = (x: number) => 1.5 + 0.8 * Math.sin(x * 0.17 + 0.5)
-const fromRoad = (x: number, z: number) => Math.min(Math.abs(z - roadAt(x)), Math.hypot(x - 24.46, Math.max(0, z - roadAt(x), -0.3 - z)))
+const branches = art.map(({ x, path }) => x / 100 + path)
+const fromRoad = (x: number, z: number) => Math.min(Math.abs(z - roadAt(x)), ...branches.map((at) => Math.hypot(x - at, Math.max(0, z - roadAt(x), -0.3 - z))))
 
 // Rows of hills behind the land. Each rises from its front edge to a crest and falls away behind it.
 type Hill = { from: number; to: number; low: number; step: number; crest: (x: number) => number }
@@ -150,7 +151,7 @@ export const createNature = async (scene: Scene, colours: ReturnType<typeof crea
     copies.renderOrder = kind ? 5 : 1
     for (let i = 0; i < count; i++) {
       const z = random(from, to), k = random(0.8, 1.7) * (1 - z / 34)
-      copies.setMatrixAt(i, matrix.makeScale(k * random(1.1, 1.5), k * random(0.72, 0.95), k).setPosition(random(-14 + z * 0.5, 15 - z * 0.12), random(-1.9, -0.5) + z * 0.012 - k * 0.12, z))
+      copies.setMatrixAt(i, matrix.makeScale(k * random(1.1, 1.5), k * random(0.72, 0.95), k).setPosition(random(-14 + z * 0.5, 15 - z * 0.12), random(-1.9, -0.5) + (kind ? -z * 0.05 : 0) - k * 0.12, z))
     }
     scene.add(copies)
     return copies
@@ -206,10 +207,10 @@ export const createNature = async (scene: Scene, colours: ReturnType<typeof crea
     /** Half the grass, flowers and stones, for slow devices. */
     thin() { for (const copies of small) copies.count = Math.ceil(copies.instanceMatrix.count / 2) },
     /** Moves the clouds. `left` is the left edge of the view. */
-    drift(clock: number, left: number) {
+    drift(clock: number, left: number, page: number) {
       for (const copies of sea) copies.visible = left < 19
       for (const { list, copies } of clouds) {
-        list.forEach((c, i) => copies.setMatrixAt(i, matrix.makeScale(c.k, c.k, c.k).setPosition(((c.x + clock * c.speed + 50) % wide) - 50, c.y, c.z)))
+        list.forEach((c, i) => copies.setMatrixAt(i, matrix.makeScale(c.k, c.k, c.k).setPosition(((c.x + clock * c.speed + 50) % wide) - 50, c.y * (1 + page * 3), c.z))) // up and away on the start page, where the name is
         copies.instanceMatrix.needsUpdate = true
       }
     },

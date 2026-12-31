@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 
 STONE, PALE, SHADE, ROOF, WOOD = '#D9BA9E', '#EBD5B8', '#A98A7E', '#A3423A', '#6B4038'
-GRASS, MEADOW, PATH, ROCK, PINE = '#84647C', '#A87C80', '#B8937F', '#8F7484', '#56456A'
+PINE = '#56456A'
 SIZE = .84  # of the whole castle in the game
 
 
@@ -21,24 +21,6 @@ def way(t):
     """The path from the gate down to the meadow, t from 0 to 1."""
     p = spline([(1.4, 4.9), (1.35, 3.6), (.4, 2.5), (-1.4, 1.5), (-3.6, .5), (-5.2, -.9), (-5.9, -2.4), (-6.0, -3.6)], 80)
     return np.array([np.interp(t * 79, range(80), p[:, i]) for i in range(2)]).T
-
-
-def land(b):
-    xs, ys = np.linspace(-13.5, 13.5, 82), np.linspace(-3.4, 16.5, 58)
-    x, y = np.meshgrid(xs, ys, indexing='ij')
-    path = way(np.linspace(0, 1, 160))
-    near = np.min(np.hypot(x[..., None] - path[:, 0], y[..., None] - path[:, 1]), -1)
-    z = ground(x, y) - .05 * smooth(.75, .3, near)
-    verts = np.stack([x, y, z], -1).reshape(-1, 3)
-    n = len(ys)
-    faces = [(k, k + n, k + n + 1, k + 1) for i in range(len(xs) - 1) for k in range(i * n, i * n + n - 1)]
-    steep = np.hypot(*np.gradient(z, xs[1] - xs[0], ys[1] - ys[0]))
-    spots = noise3(np.stack([x * .9, y * .9, z * 0], -1).reshape(-1, 3)).reshape(x.shape)
-    rim = smooth(13.4, 11.5, np.abs(x)) * np.maximum(smooth(-3.3, -2.0, y), smooth(.9, .5, near)) * smooth(16.4, 14.5, y)  # plain at the edge, where the open land goes on
-    c = mix(np.broadcast_to(rgb(GRASS), (*x.shape, 3)), rgb(MEADOW), (.5 + .5 * spots) * rim)
-    c = mix(c, rgb(ROCK), smooth(.55, .95, steep) * rim)
-    c = mix(c, rgb(PATH), smooth(.60, .44, near + .10 * spots) * rim)
-    b.add(verts, faces, c.reshape(-1, 3), vary=0, soft=True)
 
 
 def tower(b, x, y, z, r, h, roof, bend=0, seed=0, windows=((-90, .55),), stones=26, flag=None):
@@ -255,17 +237,8 @@ def build():
 if __name__ == '__main__':
     out = start()
     b, meadow = build(), Blocks(3)
-    land(meadow)
-    castle, field, skin = refine(b.mesh('castle'), 1.1), meadow.mesh('land'), plain_material()
-    for thing in (castle, field):
-        thing.data.materials.append(skin)
-        print(thing.name, 'TRIANGLES', sum(len(p.vertices) - 2 for p in thing.data.polygons), 'POINTS', len(thing.data.vertices))
-        shade(thing)
-    spots = [{**s, 'at': [round(v * SIZE, 3) for v in (s['at'][0], s['at'][2], -s['at'][1])]} for s in b.spots]
-    write_model('castle', {'castle': solid(castle, SIZE), 'pen': pen_lines(b, SIZE), 'land': solid(field, SIZE), 'shadow': b.shadow(SIZE)}, spots=spots)
-    print('LINES', len(b.lines))
-    for thing in (castle, field):
-        thing.scale = (SIZE,) * 3
+    land(meadow, (-13.5, 13.5, -3.4, 16.5), ground, way(np.linspace(0, 1, 160)))
+    finish('castle', b, meadow, SIZE)
     if out:
         light(sun=(-.80, -.55, .46), sun_colour='#FFC68C', strength=4.4, sky='#B58CC0', sky_strength=.8)
         look(out + '/castle-game.png', (0, -20, 3.6), (0, 0, 3.6), lens=36 * 20 / 19.2, size=(1200, 600), samples=32)

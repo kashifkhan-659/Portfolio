@@ -370,7 +370,7 @@ class Blocks:
         self.box(x, y, z + h - .03, w + 2 * over + .06, .13, .11, colour, vary=.1)
 
     def window(self, x, y, z, w, h, turn=0, frame='#E8CDAF', glass='#FFD977', bars=1, deep=.07):
-        """An arched window with light behind it, facing the viewer unless turned."""
+        """An arched window with light behind it, facing the viewer unless turned. With `bars` None it is an open doorway."""
         with self.at(x, y, 0, turn):
             size = self.move.to_scale().x
             self.windows.append((self.move @ Vector((0, 0, z + h / 2)), (self.move.to_3x3() @ Vector((1, 0, 0))).normalized(), (w / 2 + .1) * size, (h / 2 + .14) * size))
@@ -385,9 +385,9 @@ class Blocks:
                 faces += [(i, m + i, m + i + 1, i + 1), (i + 1, 2 * m + i + 1, 2 * m + i, i), (m + i, 3 * m + i, 3 * m + i + 1, m + i + 1)]
             self.add(verts, faces, frame, vary=.05, pen=[(m + i, m + i + 1) for i in range(m - 1)])
             self.box(0, -deep / 2 - .02, z - .08, w + .26, deep + .06, .08, frame)
-            for i in range(bars):
+            for i in range(bars or 0):
                 self.box((i + 1) / (bars + 1) * w - r, -.03, z, .035, .03, h - .02, '#4A2A2E')
-            if h > .5:
+            if h > .5 and bars is not None:
                 self.box(0, -.03, z + h * .42, w, .03, .035, '#4A2A2E')
 
     def merlons(self, x0, y0, x1, y1, z, colour, size=.24, deep=.16):
@@ -402,6 +402,153 @@ class Blocks:
         for i in range(count):
             a = 2 * math.pi * (i + .5) / count
             self.box(x + math.cos(a) * r, y + math.sin(a) * r, z, size, .15, size * 1.1, colour, taper=.05, turn=math.degrees(a) + 90)
+
+    def beam(self, a, b, colour, thick=.08, deep=None, **more):
+        """A straight timber between two points."""
+        a, b = Vector(a), Vector(b)
+        ahead = (b - a).normalized()
+        side = ahead.cross(Vector((0, 1, 0)) if abs(ahead.y) < .9 else Vector((1, 0, 0))).normalized()
+        up = side.cross(ahead) * (deep or thick) / 2
+        side = side * thick / 2
+        verts = [p + u + v for p in (a, b) for u, v in ((-side, -up), (side, -up), (side, up), (-side, up))]
+        faces = [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]
+        more.setdefault('pen', [(0, 4), (1, 5), (2, 6), (3, 7), (0, 1), (4, 5)] if thick > .045 else [(0, 4)])
+        self.add([tuple(v) for v in verts], faces, colour, **more)
+
+    def tube(self, points, colour, sides=7, count=12, rough=0, end=None, **more):
+        """A bent trunk, branch, root or rope. Each point is x, y, z, radius. `end` is the colour it changes to."""
+        s, verts, faces, tones, side = spline(points, count), [], [], [], Vector((0, 1, 0))
+        first, last = rgb(colour), rgb(end or colour)
+        for i, (x, y, z, r) in enumerate(s):
+            ahead = Vector(s[min(i + 1, count - 1), :3] - s[max(i - 1, 0), :3]).normalized()
+            side = (side - ahead * side.dot(ahead)).normalized()
+            up = ahead.cross(side)
+            for j in range(sides):
+                a = 2 * math.pi * j / sides
+                verts.append(tuple(Vector((x, y, z)) + (side * math.cos(a) + up * math.sin(a)) * max(r, .004) * (1 + self.rng.uniform(-rough, rough))))
+        for i in range(count - 1):
+            for j in range(sides):
+                a, b = i * sides + j, i * sides + (j + 1) % sides
+                faces.append((a, b, b + sides, a + sides))
+                tones.append((first + (last - first) * i / count) * (1 + self.rng.uniform(-.06, .06)))
+        faces += [tuple(range(sides))[::-1], tuple((count - 1) * sides + j for j in range(sides))]
+        tones += [first, last]
+        if s[:, 3].max() > .05:  # the outline, as seen from the front
+            edge = [j for j in range(sides) if abs(math.cos(2 * math.pi * j / sides)) < .5]
+            more.setdefault('pen', [(i * sides + j, i * sides + sides + j) for i in range(count - 1) for j in edge])
+        self.add(verts, faces, np.array(tones), **{'vary': .02, **more})
+
+    def leaves(self, x, y, z, r, colour, flat=.8, count=70, size=.2, light=None):
+        """A tuft of a tree: a lump covered in single leaves, lighter towards the top."""
+        low, high = rgb(colour) * .72, rgb(light or colour) * (1 if light else 1.22)
+        self.blob(x, y, z, r * .93, low, flat=flat, rough=.12, detail=2)
+        for i in range(count):  # spread evenly over a ball
+            up = 1 - 2 * (i + .5) / count
+            a, wide = i * 2.39996, math.sqrt(1 - up * up)
+            n = Vector((math.cos(a) * wide, math.sin(a) * wide, up))
+            if n.y > .55 or n.z < -.75:
+                continue  # never seen
+            side = n.cross(Vector((0, 0, 1)) if abs(n.z) < .95 else Vector((1, 0, 0))).normalized()
+            down = side.cross(n) * (1 if side.cross(n).z < 0 else -1)
+            at = Vector((x + n.x * r, y + n.y * r, z + n.z * r * flat))
+            turn, k = self.rng.uniform(-.7, .7), size * self.rng.uniform(.75, 1.25)
+            along = (down * math.cos(turn) + side * math.sin(turn)) + n * .35
+            across = (side * math.cos(turn) - down * math.sin(turn))
+            tint = (low + (high - low) * float(smooth(-.7, .9, n.z))) * (1 + self.rng.uniform(-.14, .14))
+            verts = [at - along * k * .5, at + across * k * .42 + n * .02, at + along * k * .75, at - across * k * .42 + n * .02]
+            self.add([tuple(v) for v in verts], [(0, 1, 2, 3)], tint, vary=0, pen=[(1, 2), (2, 3)] if i % 3 == 0 else [])
+
+    def twisted(self, x, y, z, k=1, colour='#6E6A62', leaf='#6E9C86', lean=0, tufts=5):
+        """An old tree with bent branches and a crown of leaf tufts."""
+        r = self.rng
+        top = (x + (lean + r.uniform(-.2, .2)) * k, y, z + 2.0 * k)
+        self.tube([(x - .06 * k, y, z - .2, .34 * k), (x + r.uniform(-.1, .1) * k, y, z + .35 * k, .2 * k), (x + (r.uniform(-.22, .22) - lean * .3) * k, y, z + 1.15 * k, .15 * k), (*top, .11 * k)], colour, sides=8, count=11, rough=.1)
+        for a in r.uniform(0, 6.3) + np.arange(4) * 1.6:  # roots
+            self.tube([(x, y, z + .28 * k, .13 * k), (x + math.cos(a) * .3 * k, y + math.sin(a) * .3 * k, z + .06 * k, .09 * k), (x + math.cos(a) * .72 * k, y + math.sin(a) * .72 * k, z - .06 * k, .02 * k)], colour, sides=5, count=5)
+        for i in range(tufts):
+            way = -1 + 2 * i / max(1, tufts - 1)
+            ex, ey, ez = x + (lean + way * 1.05 + r.uniform(-.12, .12)) * k, y + r.uniform(-.45, .35) * k, z + (2.75 - .62 * way * way + r.uniform(-.1, .22)) * k
+            self.tube([(x + lean * k * .5, y, z + (1.2 + .12 * i) * k, .10 * k), (x + (lean + way * .6) * k, (y + ey) / 2, z + (1.75 + .1 * abs(way)) * k, .07 * k), (ex, ey, ez, .03 * k)], colour, sides=6, count=7)
+            self.leaves(ex, ey, ez, r.uniform(.56, .74) * k, leaf, count=54, size=.24 * k)
+
+    def tree(self, x, y, z, k=1, leaf='#86A84A', light=None, trunk='#7A5236'):
+        """A round tree."""
+        self.tube([(x, y, z - .2, .16 * k), (x + .05 * k, y, z + .9 * k, .11 * k), (x, y, z + 1.6 * k, .07 * k)], trunk, count=6)
+        for dx, dz, r in ((-.42, 1.75, .62), (.45, 1.8, .58), (0, 2.25, .68), (.05, 1.65, .6)):
+            self.leaves(x + dx * k, y + self.rng.uniform(-.2, .2), z + dz * k, r * k, leaf, count=52, size=.24 * k, light=light)
+
+    def raven(self, x, y, z, k=1, side=1, colour='#23263F'):
+        """A raven sitting down, looking to one side."""
+        with self.at(x, y, z, 0, k):
+            self.tube([(-.30 * side, 0, .02, .02), (-.17 * side, 0, .10, .055), (0, 0, .17, .095), (.08 * side, 0, .27, .07), (.12 * side, 0, .33, .062), (.17 * side, 0, .34, .035)], colour, sides=7, count=10)
+            self.tube([(.17 * side, 0, .335, .03), (.24 * side, 0, .32, .018), (.28 * side, 0, .295, .004)], '#4A4C66', sides=5, count=4)
+            self.plate([(-.36 * side, .0), (-.10 * side, .10), (.02 * side, .22), (-.12 * side, .20)][::side], -.10, .02, '#32365A')
+            self.box(.135 * side, -.058, .345, .022, .02, .022, '#FFE9A0', glow=1, pen=[])
+            for px in (-.01, .05):
+                self.box(px * side, 0, 0, .014, .014, .1, '#4A4C66', pen=[])
+
+    def disc(self, x, y, z, r, colour, sides=20, **more):
+        """A flat circle that faces the viewer."""
+        self.add([(x + math.cos(2 * math.pi * i / sides) * r, y, z + math.sin(2 * math.pi * i / sides) * r) for i in range(sides)], [tuple(range(sides))], colour, pen=[(i, (i + 1) % sides) for i in range(sides)], **{'vary': 0, **more})
+
+    def plate(self, points, y, deep, colour, **more):
+        """A flat outline given as x and z, anticlockwise as seen by the viewer, with some thickness."""
+        n = len(points)
+        verts = [(a, y, b) for a, b in points] + [(a, y + deep, b) for a, b in points]
+        more.setdefault('pen', [(i, (i + 1) % n) for i in range(n)])
+        self.add(verts, [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))] + [(i, i + n, (i + 1) % n + n, (i + 1) % n) for i in range(n)], colour, **more)
+
+    def hip_roof(self, x, y, z, w, d, h, colour, over=.2, tile=.26, ridge=0, trim=None):
+        """A roof that slopes on all four sides, up to a point or to a `ridge` of that length along x."""
+        a, b, r = w / 2 + over, d / 2 + over, ridge / 2 + .002
+        core = [(x - a * .97, y - b * .97, z - .03), (x + a * .97, y - b * .97, z - .03), (x + a * .97, y + b * .97, z - .03), (x - a * .97, y + b * .97, z - .03), (x - r, y, z + h - .04), (x + r, y, z + h - .04)]
+        self.add(core, [(0, 1, 5, 4), (1, 2, 5), (2, 3, 4, 5), (3, 0, 4), (3, 2, 1, 0)], rgb(colour) * .5, vary=0, pen=[(0, 4), (1, 5), (4, 5)])
+        for (ax, ay), (bx, by), up0, up1 in (((-a, -b), (a, -b), -r, r), ((a, -b), (a, b), r, r), ((a, b), (-a, b), r, -r), ((-a, b), (-a, -b), -r, -r)):
+            long, out = math.hypot(bx - ax, by - ay), Vector((by - ay, ax - bx, 0)).normalized()
+            rows = max(3, round(math.hypot(h, b if ax != bx else a) / (tile * .95)))
+            put = lambda u, v, lift: tuple(Vector((x + (ax + (bx - ax) * u) * (1 - v) + (up0 + (up1 - up0) * u) * v, y + (ay + (by - ay) * u) * (1 - v), z + h * v)) + (out * .7 + Vector((0, 0, .7))) * lift)
+            for i in range(rows):
+                v0, v1 = i / rows, min(.99, (i + 1.3) / rows)
+                cols = max(1, round((long * (1 - v0) + abs(up1 - up0) * v0) / tile))
+                for j in range(cols + i % 2):
+                    u0, u1 = max(0, (j - .5 * (i % 2)) / cols), min(1, (j + .95 - .5 * (i % 2)) / cols)
+                    lift, drop = self.rng.uniform(.03, .055), self.rng.uniform(-.015, .015)
+                    tint = rgb(colour) * (1 + self.rng.uniform(-.16, .14)) * (.88 + .22 * v0)
+                    self.add([put(u0, v0 + drop, lift), put(u1, v0 + drop, lift), put(u1, v1, .008), put(u0, v1, .008), put(u0, v0 + drop, -.02), put(u1, v0 + drop, -.02)], [(0, 1, 2, 3), (4, 5, 1, 0)], tint, vary=0, pen=[(0, 1), (1, 2)])
+        for side in (-1, 1):  # the front edges
+            self.beam((x + side * a, y - b, z + .03), (x + side * r, y, z + h + .03), trim or colour, .08, vary=.08)
+        if ridge:
+            self.beam((x - r - .05, y, z + h + .03), (x + r + .05, y, z + h + .03), trim or colour, .1, vary=.08)
+
+    def lights(self, a, b, sag, colours, count=7, size=.075, rope='#3B2838'):
+        """A string of coloured lamps between two points."""
+        a, b = Vector(a), Vector(b)
+        at = lambda t: a.lerp(b, t) - Vector((0, 0, 4 * sag * t * (1 - t)))
+        self.tube([(*at(t), .013) for t in np.linspace(0, 1, 6)], rope, sides=3, count=count + 2, pen=[(i * 3, i * 3 + 3) for i in range(count + 1)])
+        for i in range(count):
+            x, y, z = at((i + 1) / (count + 1))
+            c = colours[i % len(colours)]
+            self.lathe(x, y, [(.01, z - .05 - size * 2.2, c), (size * .7, z - .05 - size * 1.8, c), (size, z - .05 - size, c), (size * .4, z - .04, c), (size * .3, z, c)], 7, glow=1, pen=[])
+
+    def lamp_post(self, x, y, z, h=.75, colour='#6B4038'):
+        """A wooden post with a lit lantern."""
+        self.box(x, y, z - .1, .07, .07, h + .1, colour)
+        self.box(x, y, z + h, .13, .13, .17, '#FFD977', glow=1)
+        self.box(x, y, z + h + .17, .18, .18, .05, '#4A2A2E')
+        self.spot('lamp', x, y, z + h + .1)
+
+    def barrel(self, x, y, z, k=1, wood='#8A5A42', hoop='#4A3A48'):
+        self.lathe(x, y, [(.14 * k, z, wood), (.165 * k, z + .08 * k, hoop), (.172 * k, z + .12 * k, wood), (.18 * k, z + .2 * k, wood), (.172 * k, z + .29 * k, hoop), (.165 * k, z + .33 * k, wood), (.14 * k, z + .41 * k, '#6B4438')], 11)
+
+    def bale(self, x, y, z, turn=0, k=1):
+        """A bale of straw."""
+        with self.at(x, y, z, turn, k):
+            self.box(0, 0, 0, .66, .44, .38, '#E8C06C', vary=.07)
+            for px in (-.18, .18):
+                self.box(px, 0, -.01, .04, .46, .41, '#B98A45')
+            for _ in range(9):  # loose ends
+                px, pz = self.rng.uniform(-.3, .3), self.rng.uniform(.02, .36)
+                self.add([(px, -.22, pz), (px + .03, -.22, pz), (px + self.rng.uniform(-.06, .08), -.30, pz + self.rng.uniform(-.06, .06))], [(0, 1, 2)], '#F2D488', pen=[])
 
     def pine(self, x, y, z, k=1, colour='#4F3B5E', trunk='#5B3A35'):
         lean = self.rng.uniform(-.02, .02)
@@ -494,6 +641,68 @@ def shade(thing, others=(), reach=2.2, samples=64):
     thing.data.color_attributes.remove(thing.data.color_attributes['soft'])
     thing.data.color_attributes.active_color = thing.data.color_attributes['Col']
     return thing
+
+
+# --- landmarks ---
+# A landmark stands on its own patch of land. The game colours that land for the mood of the region, starting from LAWN:
+LAWN, MEADOW, PATH, ROCK = '#84647C', '#A87C80', '#B8937F', '#8F7484'
+
+
+def shows(colour, ground):
+    """What to paint on the land so that it looks like `colour` in a region where the open land has the colour `ground`."""
+    return np.clip(rgb(colour) * rgb(LAWN) / rgb(ground), 0, 1)
+
+
+def near_path(x, y, path):
+    return np.min(np.hypot(x[..., None] - path[:, 0], y[..., None] - path[:, 1]), -1)
+
+
+def land(b, box, height, path, paint=(MEADOW, PATH, ROCK), wide=.44, steps=(82, 58), more=None):
+    """A patch of land from left to right and front to back, plain at its edges, where the open land goes on.
+    `height` gives the land at x, y; `path` is a row of points; `more` changes the colours: more(x, y, colours)."""
+    left, right, front, back = box
+    x, y = np.meshgrid(np.linspace(left, right, steps[0]), np.linspace(front, back, steps[1]), indexing='ij')
+    near = near_path(x, y, path)
+    z = height(x, y) - .05 * smooth(wide + .31, wide - .14, near)
+    verts, n = np.stack([x, y, z], -1).reshape(-1, 3), steps[1]
+    faces = [(k, k + n, k + n + 1, k + 1) for i in range(steps[0] - 1) for k in range(i * n, i * n + n - 1)]
+    steep = np.hypot(*np.gradient(z, x[1, 0] - x[0, 0], y[0, 1] - y[0, 0]))
+    spots = noise3(np.stack([x * .9, y * .9, z * 0], -1).reshape(-1, 3)).reshape(x.shape)
+    sides = smooth(right - .1, right - 2, x) * smooth(left + .1, left + 2, x)
+    rim = sides * np.maximum(smooth(front + .1, front + 1.4, y), smooth(wide + .46, wide + .06, near)) * smooth(back - .1, back - 2, y)
+    tone = lambda c: rgb(c) if isinstance(c, str) else c
+    c = mix(np.broadcast_to(rgb(LAWN), (*x.shape, 3)), tone(paint[0]), (.5 + .5 * spots) * rim)
+    c = mix(c, tone(paint[2]), smooth(.55, .95, steep) * rim)
+    if more:
+        c = mix(c, more(x, y, c), rim)
+    c = mix(c, tone(paint[1]), smooth(wide + .16, wide, near + .10 * spots) * rim)
+    b.add(verts, faces, c.reshape(-1, 3), vary=0, soft=True)
+
+
+def finish(name, b, field, size=1, hanging=None, longest=1.1):
+    """Adds the soft shade and writes the landmark. `hanging` maps names to things that swing at their own spots,
+    each built around the point where it is tied up."""
+    made, ground, skin = refine(b.mesh(name), longest), field.mesh('land'), plain_material()
+    for thing in (made, ground):
+        thing.data.materials.append(skin)
+        print(thing.name, 'TRIANGLES', sum(len(p.vertices) - 2 for p in thing.data.polygons), 'POINTS', len(thing.data.vertices))
+        shade(thing)
+    extra = {}
+    for part, blocks in (hanging or {}).items():
+        thing = shade(blocks.mesh(part))
+        thing.data.materials.clear()
+        thing.data.materials.append(skin)
+        extra[part] = solid(thing, size)
+        for s in (s for s in b.spots if s['kind'] == part):  # into the preview, too
+            copy = bpy.data.objects.new(part, thing.data)
+            copy.location, copy.scale = [v * size for v in s['at']], (size,) * 3
+            bpy.context.collection.objects.link(copy)
+        bpy.data.objects.remove(thing)
+    spots = [{**s, 'at': [round(v * size, 3) for v in (s['at'][0], s['at'][2], -s['at'][1])]} for s in b.spots]
+    write_model(name, {name: solid(made, size), 'pen': pen_lines(b, size), 'land': solid(ground, size), 'shadow': b.shadow(size), **extra}, spots=spots)
+    print('LINES', len(b.lines))
+    for thing in (made, ground):
+        thing.scale = (size,) * 3
 
 
 # --- pictures ---

@@ -10,7 +10,7 @@
     <meta property="og:title" content="{{name}}" />
     <meta property="og:description" content="{{headline}}. {{summary}}" />
     <meta property="og:url" content="https://{{site}}/" />
-    <meta property="og:image" content="https://{{site}}/preview.png" />
+    <meta property="og:image" content="https://{{site}}/preview.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="A red dragon asleep on a cliff at dusk, above a sea of cloud" />
@@ -23,7 +23,12 @@
   </head>
   <body>
     <header class="opening">
-      <div class="scene" role="img" aria-label="A red dragon asleep on a rock ledge at dusk, above a sea of cloud">{{openingArt}}</div>
+      <div class="scene" role="img" aria-label="A red dragon asleep on a rock ledge at dusk, above a sea of cloud">
+        <picture>
+          <source media="(orientation: portrait)" srcset="/src/scenes/opening-tall.webp" />
+          <img src="/src/scenes/opening-wide.webp" alt="" fetchpriority="high" />
+        </picture>
+      </div>
       <div class="title">
         <h1>{{name}}</h1>
         <p class="headline">{{headline}}</p>

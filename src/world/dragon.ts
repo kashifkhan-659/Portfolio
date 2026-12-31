@@ -1,4 +1,4 @@
-import { Bone, BufferAttribute, BufferGeometry, Group, Skeleton, SkinnedMesh } from 'three'
+import { Bone, BufferAttribute, BufferGeometry, Group, Skeleton, SkinnedMesh, Vector3 } from 'three'
 import { picture } from '../core/art.ts'
 import type { Point } from '../core/input.ts'
 import { skin } from './look.ts'
@@ -12,6 +12,17 @@ const SPEED = { x: 640, y: 430 }
 const TILT = (24 * Math.PI) / 180
 const TAIL = 8 // joints
 const deg = Math.PI / 180
+
+// Asleep: curled up on its belly, tail around to the front, chin on the ground. Turns of each bone around x, y and z;
+// `.L` is the far side, and the near side mirrors it.
+type Turn = [x: number, y: number, z: number]
+const ASLEEP: Record<string, Turn> = {
+  neck1: [-0.1, -0.44, -0.47], neck2: [0.25, -0.19, -0.7], neck3: [0.39, -0.07, -0.23], neck4: [0.23, -0.17, 0.68], head: [-0.33, 0.52, 0.61], jaw: [0, 0, 0.13],
+  tail1: [-0.1, -0.13, 0.28], tail2: [0.11, 0.43, 0.03], tail3: [0.15, 0.57, -0.13], tail4: [0.05, 0.55, -0.01], tail5: [0.04, 0.52, 0.09], tail6: [0.06, 0.38, 0.07], tail7: [0.05, 0.27, 0.01], tail8: [0.05, 0.21, -0.21],
+  'thigh.L': [0, 0, 0.7], 'shin.L': [0, 0, -0.5], 'foot.L': [0, 0, -0.1], 'upper.L': [0, 0, 0.1], 'lower.L': [0, 0, 0.3],
+  'arm.L': [-0.8, 0.5, 0.1], 'forearm.L': [-0.1, -0.75, 0], 'hand.L': [0, 1.2, 0], 'f1a.L': [0, 0.15, 0], 'f2a.L': [0, -0.2, 0], 'f3a.L': [0, -0.55, 0], 'f4a.L': [0, -0.8, 0],
+  body: [0.1, 0.3, 0],
+}
 
 export type Dragon = Awaited<ReturnType<typeof createDragon>>
 
@@ -43,7 +54,14 @@ export const createDragon = async () => {
   body.add(mesh)
   view.add(body)
   const named = Object.fromEntries(bones.map((b) => [b.name, b]))
-  const turn = (name: string, x: number, y: number, z: number) => named[name].rotation.set(x, y, z)
+  /** Turns a bone, or leaves it partly in its sleeping position. The head wakes up before the body. */
+  const turn = (name: string, x: number, y: number, z: number) => {
+    const own = ASLEEP[name], [sx, sy, sz] = own ?? ASLEEP[name.replace('.R', '.L')] ?? [0, 0, 0], s = !own && name.endsWith('.R') ? -1 : 1, still = /neck|head|jaw/.test(name) ? self.nod : self.sleep
+    named[name].rotation.set(x + (sx * s - x) * still, y + (sy * s - y) * still, z + (sz - z) * still)
+  }
+  // the axis each eyelid turns around, and how far it goes to disappear under the brow
+  const hinges = { L: new Vector3(-0.906, 0, -0.423), R: new Vector3(0.906, 0, -0.423) }, LIFTED = 2.35
+  let eye = 1, blink = 3
 
   let phase = 0, beat = 1, steady = 0, facing = 1, flip = 1, tilt = 0, clock = 0
   const past: [tilt: number, yaw: number][] = Array.from({ length: TAIL * 4 }, () => [0, 0]) // recent moves, so the tail follows late
@@ -58,6 +76,14 @@ export const createDragon = async () => {
     flare: 0,
     /** 0 to 1: mouth open and head raised */
     roar: 0,
+    /** 0 to 1: how much the body, and the neck and head, are asleep */
+    sleep: 0, nod: 0,
+    /** 0 to 1: how far the eyes are open. They get there by themselves. */
+    eyes: 1,
+    /** Where the eyes look: to the front or back, and up or down, from -1 to 1 */
+    gaze: { x: 0, y: 0 },
+    /** Where the mouth is, in the 3D world. */
+    mouth: () => named.head.localToWorld(new Vector3(1.5, -0.35, 0)),
     get facing() { return facing },
     face(side: number) { facing = flip = side },
 
@@ -109,9 +135,18 @@ export const createDragon = async () => {
       tilt += (goal - tilt) * (1 - Math.exp(-dt * 6))
       // It turns around towards the viewer, leaning into the curve. In between it flies slightly towards the viewer, back tipped into sight.
       const yaw = -Math.PI * round - 0.24 * Math.cos(Math.PI * round)
-      body.rotation.set(0.2 * Math.cos(Math.PI * round) + 0.62 * swing * turning, yaw, -tilt)
-      body.position.y = (down - 0.5) * 0.24 * beat * (1 - flare)
-      body.scale.setScalar(SIZE * self.size)
+      const still = self.sleep, [bx, by, bz] = ASLEEP.body, lie = (from: number, to: number) => from + (to - from) * still
+      body.rotation.set(lie(0.2 * Math.cos(Math.PI * round) + 0.62 * swing * turning, bx), lie(yaw, by), lie(-tilt, bz))
+      body.position.y = (down - 0.5) * 0.24 * beat * (1 - flare) * (1 - still)
+      const size = SIZE * self.size, breath = still * Math.sin((clock * Math.PI) / 2) // about 4 seconds a breath
+      body.scale.set(size * (1 + 0.004 * breath), size * (1 + 0.022 * breath), size * (1 + 0.012 * breath))
+      // now and then it blinks
+      if ((blink -= dt) < 0) blink = 2.5 + 3.5 * Math.abs(Math.sin(clock * 7.3))
+      eye += ((blink < 0.13 ? 0 : self.eyes) - eye) * (1 - Math.exp(-dt * (blink < 0.3 ? 32 : 9)))
+      for (const side of ['L', 'R'] as const) {
+        named['lid.' + side].quaternion.setFromAxisAngle(hinges[side], LIFTED * eye * (side === 'L' ? 1 : -1))
+        named['eye.' + side].rotation.set(0, (side === 'L' ? 1 : -1) * -0.42 * self.gaze.x, 0.3 * self.gaze.y)
+      }
 
       const sway = 0.03 * Math.sin(clock * 2.1), look = 0.16 * swing * turning
       const reach = 0.1 * (1 - self.roar) * (1 - 0.6 * flare)

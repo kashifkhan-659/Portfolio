@@ -48,14 +48,36 @@ def cliff(b):
         b.blob(x, y, r * .2, r, '#6C6C96', flat=.75, rough=.2, detail=1)
     for x, y, k in ((-5.0, 2.9, 1.2), (-6.9, 3.4, 1.5), (-8.4, 2.2, 1.35), (-3.2, 3.5, .95)):
         b.pine(x, y, 0, k, '#3E4A6B')
-    for _ in range(90):  # tufts of grass along the edge and on top
-        i = b.rng.integers(0, n)
-        t = b.rng.uniform(.45, .985)
-        x, y = (top[i, 0] + 9.5) * t - 9.5, top[i, 1] * t
-        for turn in (0, 70):
-            a = math.radians(turn + b.rng.uniform(0, 60))
-            w, h = .10, b.rng.uniform(.10, .24)
-            b.add([(x - math.cos(a) * w, y - math.sin(a) * w, 0), (x + math.cos(a) * w, y + math.sin(a) * w, 0), (x + .05, y, h)], [(0, 1, 2)], '#7C9A8C', vary=.15)
+    for x, y, r in ((-3.4, -2.2, .2), (-5.6, -2.2, .26), (3.6, 1.2, .2), (1.2, 2.6, .34), (1.9, 2.4, .2)):
+        b.blob(x, y, r * .15, r, '#77779E', flat=.7, rough=.25, detail=1)
+    for k in range(330):  # grass: along the edge, where some of it hangs over, and on top
+        f = b.rng.uniform(0, n - 1.001)
+        i, edge = int(f), k % 3 < 2
+        t = b.rng.uniform(.95, 1.0) if edge else b.rng.uniform(.3, .95)
+        q = top[i] + (top[i + 1] - top[i]) * (f - i)
+        x, y = (q[0] + 9.5) * t - 9.5, q[1] * t
+        if y < 0 and -2.6 < x < 4 and (not edge or k % 2):
+            continue  # room for the dragon
+        tall, tint = b.rng.uniform(.04, .10) if y < 0 and x > -3 else b.rng.uniform(.09, .22), rgb('#7FA294') * b.rng.uniform(.75, 1.25)
+        for j in range(4):
+            a, w = b.rng.uniform(0, 6.3), .014
+            lean = np.array([math.cos(a), math.sin(a)]) * b.rng.uniform(.02, .07) + np.array([0, -.10 if edge and y < 0 else 0])
+            b.add([(x - w + .03 * j, y, -.01), (x + w + .03 * j, y, -.01), (x + .03 * j + lean[0], y + lean[1], tall * (.55 if edge and j % 2 else 1))], [(0, 1, 2)], tint, vary=.12, pen=[(0, 2)] if j == 0 else [])
+    for _ in range(26):  # ivy hanging over the edge
+        f = b.rng.uniform(1, n * .62)
+        q = top[int(f)] + (top[int(f) + 1] - top[int(f)]) * (f % 1)
+        x, y, z, long = (q[0] + 9.5) * 1.05 - 9.5, q[1] * 1.055, .02, b.rng.uniform(.35, 1.7)
+        tint, way = rgb('#5F8C7C') * b.rng.uniform(.75, 1.2), 1
+        while z > -long:
+            z, x, way = z - b.rng.uniform(.05, .085), x + b.rng.uniform(-.018, .018), -way
+            s = .075 * (1 - .45 * -z / long)
+            b.add([(x, y, z), (x + way * s, y - .03, z - s * .2), (x + way * s * 1.1, y - .02, z - s * 1.1), (x + way * s * .2, y - .01, z - s * .8)], [(0, 1, 2, 3)], tint, vary=.16, pen=[(0, 1), (1, 2)])
+    for _ in range(34):  # pale flowers of the night
+        f = b.rng.uniform(0, n - 1.001)
+        q, t = top[int(f)], b.rng.uniform(.55, .97)
+        x, y, h, r = (q[0] + 9.5) * t - 9.5, q[1] * t, b.rng.uniform(.07, .15), .030
+        b.box(x, y, 0, .008, .008, h, '#6F9486', pen=[])
+        b.add([(x + math.cos(j * math.pi / 5) * r * (1 if j % 2 else .45), y - .01, h + math.sin(j * math.pi / 5) * r * (1 if j % 2 else .45)) for j in range(10)] + [(x, y - .02, h)], [(j, (j + 1) % 10, 10) for j in range(10)], ('#DCE2FF', '#F7D9E6', '#FFF3D0')[_ % 3], pen=[])
 
 
 if __name__ == '__main__':

@@ -20,6 +20,7 @@ FINGERS = [  # from the wrist to each tip, bending a little on the way
 PATCH = ['skin 1', 'skin 2', 'skin 3', 'skin 4', 'skin front']
 HIP_END = (-1.75, .42, .22)
 EYE = (4.765, .375, 2.345, .185)
+GAZE = np.array([.42, .90, .08]) / np.linalg.norm([.42, .90, .08])  # where the eye looks
 
 
 def body():
@@ -67,6 +68,24 @@ def eye():
     made = round_off(bpy.context.object)
     bpy.ops.object.transform_apply(location=True, rotation=True)
     return made
+
+
+def lid():
+    """A shell over the front of the eye. Built closed; the game turns it up under the brow."""
+    side = np.cross((0, 0, 1), GAZE)
+    side /= np.linalg.norm(side)
+    top, r, rings, n = np.cross(GAZE, side), EYE[3] * 1.075, 12, 28
+    verts, colours = [np.array(EYE[:3]) + GAZE * r], [rgb('#A23322')]
+    for i in range(1, rings + 1):
+        a = math.radians(84) * i / rings
+        for j in range(n):
+            t = 2 * math.pi * j / n
+            verts.append(np.array(EYE[:3]) + (GAZE * math.cos(a) + (side * math.cos(t) + top * math.sin(t)) * math.sin(a)) * r)
+            across, up = math.cos(t) * math.sin(a), math.sin(t) * math.sin(a)
+            crease = abs(up + .38 - .30 * across ** 2)  # where the lids meet, a smiling line
+            colours.append(mix(rgb('#A23322'), rgb('#2A0F12'), float(smooth(.13, .05, crease))) * (.82 + .25 * float(smooth(-.4, .8, up))))
+    faces = [(0, 1 + (j + 1) % n, 1 + j) for j in range(n)] + [(1 + (i - 1) * n + j, 1 + (i - 1) * n + (j + 1) % n, 1 + i * n + (j + 1) % n, 1 + i * n + j) for i in range(1, rings) for j in range(n)]
+    return round_off(add('lid', verts, [f[::-1] for f in faces], np.array(colours)))
 
 
 def horns():
@@ -281,9 +300,7 @@ def wing_colour(place, p):
 def eye_colour(way):
     d = way * 2 - 1
     d /= np.linalg.norm(d, axis=1, keepdims=True)
-    gaze = np.array([.42, .90, .08])
-    gaze /= np.linalg.norm(gaze)
-    side = np.cross((0, 0, 1), gaze)
+    gaze, side = GAZE, np.cross((0, 0, 1), GAZE)
     side /= np.linalg.norm(side)
     top = np.cross(gaze, side)
     a, x, z = np.degrees(np.arccos(np.clip(d @ gaze, -1, 1))), d @ side, d @ top
@@ -359,7 +376,7 @@ def paint_skin(whole, size=1024):
 BONES = {  # name: (parent, joint)
     'root': (None, (0, 0, 0)), 'hips': ('root', (-.6, 0, .02)), 'chest': ('root', (.5, 0, .08)),
     'neck1': ('chest', (1.7, 0, .38)), 'neck2': ('neck1', (2.3, 0, .80)), 'neck3': ('neck2', (2.78, 0, 1.38)), 'neck4': ('neck3', (3.22, 0, 1.92)),
-    'head': ('neck4', (3.9, 0, 2.18)), 'jaw': ('head', (4.05, 0, 1.98)),
+    'head': ('neck4', (3.9, 0, 2.18)), 'jaw': ('head', (4.05, 0, 1.98)), 'eye.L': ('head', EYE[:3]), 'lid.L': ('head', EYE[:3]),
     **{f'tail{i + 1}': ('hips' if i == 0 else f'tail{i}', (x, 0, z)) for i, (x, z) in enumerate(((-1.5, 0), (-2.3, -.04), (-3.1, -.10), (-3.9, -.12), (-4.7, -.10), (-5.5, -.03), (-6.2, .07), (-6.9, .20)))},
     'arm.L': ('chest', SHOULDER), 'forearm.L': ('arm.L', ELBOW), 'hand.L': ('forearm.L', WRIST),
     **{f'f{i + 1}a.L': ('hand.L', f[0]) for i, f in enumerate(FINGERS)},
@@ -492,8 +509,11 @@ def build():
     e = eye()
     p, _ = corners(e)
     mark(e, .25, (p - np.array(EYE[:3])) / EYE[3] * .5 + .5)
+    weigh(e, one('eye.L', len(p)))
+    cover = lid()
+    weigh(cover, one('lid.L', len(cover.data.vertices)))
     hard, skin = horns(), wing()
-    for part in [e, *hard]:
+    for part in hard:
         x, y, z = corners(part)[0].mean(0)
         weigh(part, one('hand.L' if y > 2 else 'foot.L' if z < -.9 and x < 0 else 'paw.L' if z < -.9 else 'head', len(part.data.vertices)))
     weigh_wing(skin)
@@ -502,7 +522,7 @@ def build():
         n = len(part.data.vertices)
         weigh(part, one('tail8', n) if part is crest[-1] else np.repeat(trunk(corners(part)[0][:4].mean(0)[None])[0], n, 0))
         halve(part)
-    return join('dragon', [b, j, e, *hard, *skin, *crest])
+    return join('dragon', [b, j, e, cover, *hard, *skin, *crest])
 
 
 def export(dragon):

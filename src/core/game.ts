@@ -1,7 +1,7 @@
 import gsap from 'gsap'
 import '../ui/game.css'
 import { sound } from '../audio/sound.ts'
-import { settle } from '../scenes/wake.ts'
+import { frame, layDown, roar } from '../scenes/opening.ts'
 import { createHud, element } from '../ui/hud.ts'
 import { openRoom, type Room } from '../ui/room.ts'
 import { createDragon } from '../world/dragon.ts'
@@ -11,7 +11,7 @@ import { pause } from './art.ts'
 import { createInput, type Point } from './input.ts'
 import { createStage } from './stage.ts'
 
-type State = 'closed' | 'leap' | 'flight' | 'room' | 'busy'
+type State = 'closed' | 'asleep' | 'waking' | 'leap' | 'flight' | 'room' | 'busy'
 type Pilot = (() => Point | null) | null // steers for the visitor until it returns null
 
 const rooms = import.meta.glob<{ room: Room }>(['../rooms/*.ts', '!../rooms/people.ts'])
@@ -22,8 +22,8 @@ const bank = (fill: string, seed: number) => { // a wall of cloud with puffed si
   return `<svg viewBox="0 0 1600 1000" preserveAspectRatio="none"><path fill="${fill}" d="${left}H1300${right}Z"/></svg>`
 }
 
-/** `onClose` gets the id of the list entry to show. */
-export const createGame = async (onClose: (entry: string) => void) => {
+/** `page` is the opening, where the dragon sleeps. `onClose` gets the id of the list entry to show. */
+export const createGame = async (page: HTMLElement, onClose: (entry: string) => void) => {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   const host = element(`<section id="game" aria-label="Dragon flight" tabindex="-1" hidden></section>`)
   const sweepArt = element(`<div class="sweep${calm ? ' plain' : ''}">${bank('#F4CB94', 20)}${bank('#FBE6C0', 0)}</div>`)
@@ -38,14 +38,15 @@ export const createGame = async (onClose: (entry: string) => void) => {
   const footOf = (w: number, h: number) => (h > w ? 150 : h > 600 ? 78 : 0) // room for the map and cards
   const fit = (w: number, h: number) => Math.min(w / 960, (h - footOf(w, h)) / (h < 500 ? 700 : 900))
   const resize = () => {
-    view.w = host.clientWidth || innerWidth
-    view.h = host.clientHeight || innerHeight
+    const box = stage.canvas.parentElement!
+    view.w = box.clientWidth || innerWidth
+    view.h = box.clientHeight || innerHeight
     view.base = fit(view.w, view.h)
     view.foot = footOf(view.w, view.h)
     stage.resize(view.w, view.h)
   }
   resize()
-  addEventListener('resize', resize)
+  addEventListener('resize', () => { resize(); if (state === 'asleep') { frame(camera, view); tick(0); stage.render() } })
 
   await pause()
   const [world, dragon] = await Promise.all([createWorld(stage, view, calm), createDragon()])
@@ -59,7 +60,7 @@ export const createGame = async (onClose: (entry: string) => void) => {
   host.append(hint)
 
   const input = createInput(host)
-  const camera: Camera = { x: 0, y: 0, zoom: 1 }
+  const camera: Camera = { x: 0, y: 0, zoom: 1, page: 0 }
   let state: State = 'closed', pilot: Pilot = null, room: { id: PlaceId; close: () => void } | null = null, stepped = false
 
   const set = (next: State) => { state = next; host.dataset.state = next }
@@ -69,6 +70,14 @@ export const createGame = async (onClose: (entry: string) => void) => {
   const onScreen = (): Point => {
     const s = view.base * camera.zoom
     return { x: view.w / 2 + (dragon.x - camera.x) * s, y: view.h / 2 + (dragon.y - camera.y) * s }
+  }
+  /** A puff of smoke that drifts off and is gone. */
+  const smoke = (x: number, y: number, z: number, size: number, way: number) => {
+    const puff = world.puff()
+    puff.position.set(x, y, z)
+    gsap.to(puff.position, { x: x + way, y: y + 0.12 + way * 0.25, duration: 1.1, ease: 'power2.out' })
+    gsap.fromTo(puff.scale, { x: 0.02, y: 0.02, z: 0.02 }, { x: size, y: size * 0.8, z: size, duration: 0.45, ease: 'power2.out' })
+    gsap.to(puff.scale, { x: 0.001, y: 0.001, z: 0.001, delay: 0.45, duration: 0.65, ease: 'power1.in', onComplete: () => { puff.removeFromParent() } })
   }
   /** A burst of paper dust, where the dragon pushes off. */
   const dust = (x: number, y: number) => {
@@ -107,6 +116,7 @@ export const createGame = async (onClose: (entry: string) => void) => {
       world.uncover(dragon.x, dragon.y, dragon.vx)
     }
     if (state === 'flight' || state === 'leap') follow(dt)
+    if (state === 'asleep') snore(dt)
     dragon.pose(dt)
     world.update(dt, camera, dragon.x)
     dragon.view.position.set(dragon.x / 100, up(dragon.y), 0)
@@ -143,7 +153,7 @@ export const createGame = async (onClose: (entry: string) => void) => {
   let late = 0, measured = -Infinity
   const pace = async (ms: number) => {
     late = late * 0.985 + (ms > 25 ? 0.015 : 0)
-    if (late < 0.3 || performance.now() - measured < 20000) return
+    if (state !== 'flight' || late < 0.3 || performance.now() - measured < 20000) return
     measured = performance.now()
     const took = await cost(10, 200)
     if (took > 10) sharpen(took)
@@ -259,7 +269,26 @@ export const createGame = async (onClose: (entry: string) => void) => {
     for (const other of document.body.children) if (other !== host) (other as HTMLElement).inert = on
   }
   const soundButton = document.querySelector('#sound')!, opening = soundButton.parentElement!
-  const open = () => { cover(true); hud.corner.prepend(soundButton); resize(); stage.start(); host.focus({ preventScroll: true }) }
+  const open = () => { cover(true); hud.corner.prepend(soundButton); host.prepend(stage.canvas); resize(); tick(0); stage.render(); stage.start(); host.focus({ preventScroll: true }) }
+
+  // The dragon sleeps on the start page, behind the title. Nothing is drawn while that is scrolled out of sight.
+  let air: { x: number; y: number; facing: number } | null = null, inSight = true // where the visitor left the flight
+  new IntersectionObserver(([seen]) => {
+    inSight = seen.isIntersecting
+    if (state === 'asleep') if (inSight && !calm) stage.start(); else stage.stop()
+  }).observe(page)
+  const doze = () => {
+    page.querySelector('.scene')!.append(stage.canvas)
+    layDown(dragon)
+    resize()
+    frame(camera, view)
+    set('asleep')
+    tick(0)
+    stage.render()
+    if (inSight && !calm) stage.start()
+  }
+  let breathed = 0 // a wisp of smoke leaves its nose now and then
+  const snore = (dt: number) => { if (!calm && (breathed += dt) > 4) { breathed = 0; const { x, y, z } = dragon.mouth(); smoke(x + 0.05, y + 0.1, z, 0.05, 0.22) } }
   const close = () => {
     const entry = room ? ({ 'raven-tower': 'contact', kitchen: 'skills' } as Partial<Record<PlaceId, string>>)[room.id] ?? room.id : 'list'
     journey++
@@ -268,12 +297,13 @@ export const createGame = async (onClose: (entry: string) => void) => {
     room = null
     stepped = false
     gsap.killTweensOf(camera)
-    gsap.killTweensOf(dragon, 'flare')
+    gsap.killTweensOf(dragon)
     camera.zoom = 1
     dragon.flare = 0
-    set('closed')
+    air = { x: dragon.x, y: dragon.y, facing: dragon.facing }
     opening.append(soundButton)
     cover(false)
+    doze()
     onClose(entry)
   }
 
@@ -291,29 +321,51 @@ export const createGame = async (onClose: (entry: string) => void) => {
   }
   await suit()
 
+  /** From the ledge into the air, then on to the castle by itself. The camera pulls back from the start page's view. */
+  const leap = async () => {
+    const going = under()
+    set('leap')
+    open()
+    input.reset()
+    dragon.eyes = 1
+    if (calm) { Object.assign(dragon, { x: 1430, y: 300, size: 1, sleep: 0, nod: 0 }); Object.assign(camera, { zoom: 1, page: 0 }); follow(0, true); gsap.fromTo(host, { opacity: 0 }, { opacity: 1, duration: 0.3 }) }
+    const duration = calm ? 0.4 : 1.25
+    Object.assign(dragon, { vx: 120, vy: -200 })
+    dust(dragon.x, 672)
+    play('whoosh')
+    gsap.to(camera, { zoom: 1, page: 0, duration, ease: 'power1.inOut' })
+    gsap.to(dragon, { size: 1, flare: 0, duration, ease: 'power2.inOut' })
+    await new Promise<void>((onComplete) => { gsap.to(dragon, { x: 1430, y: 300, vx: 420, vy: 0, duration, ease: 'power2.out', onComplete, onInterrupt: onComplete }) })
+    if (!going()) return // skipped to the list meanwhile
+    pilot = flyTo(places[0].x - 60, 300, 0.85)
+    set('flight')
+  }
+
   return {
-    /** Back in the air where the visitor left off. */
-    resume() { open(); set('flight') },
-    /** From the ledge on the page into the game, then on to the castle by itself. */
-    async leap(page: HTMLElement) {
-      const going = under()
-      open()
-      input.reset()
-      Object.assign(camera, { x: 1180, y: 520, zoom: 1.6 })
-      Object.assign(dragon, { x: 1130, y: 580, vx: 120, vy: -200, size: calm ? 1 : 1.35, flare: 1, roar: calm ? 0 : 0.6 })
-      dragon.face(1)
-      set('leap')
-      const ease = 'power2.out', duration = calm ? 0.4 : 1.15
-      gsap.fromTo(host, { opacity: 0 }, { opacity: 1, duration: calm ? 0.3 : 0.14 })
-      dust(1130, 668)
-      play('whoosh')
-      gsap.to(camera, { zoom: 1, duration: duration * 1.25, ease: 'power2.inOut' })
-      gsap.to(dragon, { size: 1, flare: 0, roar: 0, duration, ease: 'power2.inOut' })
-      await gsap.to(dragon, { x: 1430, y: 300, vx: 420, vy: 0, duration, ease })
-      settle(page)
-      if (!going()) return // skipped to the list meanwhile
-      pilot = flyTo(places[0].x - 60, 300, 0.85)
-      set('flight')
+    doze,
+    /** The dragon opens an eye and follows a point on the screen; without one it dozes off again. */
+    watch(at: Point | null) {
+      if (state !== 'asleep') return
+      dragon.eyes = at ? 1 : 0
+      if (at) { const s = view.base * camera.zoom, box = stage.canvas.getBoundingClientRect(), dx = at.x - box.x - (view.w > view.h ? 0.7 : 0.5) * view.w - 130 * s, dy = at.y - box.y - view.h / 2 - (dragon.y - camera.y) * s, far = Math.hypot(dx, dy) || 1, pull = Math.min(1, far / 160); dragon.gaze = { x: (dx / far) * pull, y: (-dy / far) * pull } }
+      if (calm) { for (let i = 0; i < 30; i++) dragon.pose(1 / 30); tick(0); stage.render() }
+    },
+    /** From the start page into the air: with a roar the first time, later where the visitor left off. */
+    async fly() {
+      if (air) {
+        Object.assign(dragon, { size: 1, sleep: 0, nod: 0, eyes: 1 })
+        Object.assign(camera, { zoom: 1, page: 0 })
+        put(air.x, air.y, air.facing)
+        set('flight')
+        return open()
+      }
+      if (state !== 'asleep') doze()
+      if (!calm) {
+        set('waking')
+        stage.start()
+        if (!(await roar(dragon, camera, stage.canvas, page.querySelector<HTMLElement>('.actions a')!, play, smoke))) return doze()
+      }
+      await leap()
     },
     /** Opens one place directly, for links such as #raasta. */
     async visit(id: PlaceId) {
@@ -324,6 +376,6 @@ export const createGame = async (onClose: (entry: string) => void) => {
       await enter(id)
     },
     /** Used by the tests, and handy in the console. */
-    debug: { dragon, camera, world, view, tick, app: stage, pace },
+    debug: { dragon, camera, world, view, tick, app: stage, pace, gsap },
   }
 }

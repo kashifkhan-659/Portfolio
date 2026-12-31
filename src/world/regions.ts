@@ -24,7 +24,7 @@ export type Mood = ReturnType<typeof mood>
 export const regions = [
   {
     id: 'cliff', name: 'Cliff', x: 0, width: 1900, stop: 1250,
-    mood: mood('#232A4E #2F3A64 #4B4A7A #8A6790 #D9A08F', '#C9A0B4 #7A5F8E #5E5488 #4C4A7C #45456F #2E2C54', '#FFA98A #7180C8 #4A4070', [-0.85, 0.4, 0.45, 2.4], { stars: 1, sun: [-620, 700, 70, 0], skyPower: 1.1 }),
+    mood: mood('#232A4E #2F3A64 #4B4A7A #8A6790 #D9A08F', '#C9A0B4 #7A5F8E #5E5488 #4C4A7C #45456F #2E2C54', '#FFA98A #7180C8 #4A4070', [-0.85, 0.42, 0.6, 3], { stars: 1, sun: [-620, 700, 70, 0], skyPower: 1.1 }),
   },
   {
     id: 'castle', name: 'Castle', x: 1900, width: 2200, stop: 2560,
@@ -54,18 +54,18 @@ export const regions = [
 
 export const WORLD = { width: 15900, top: -1300, bottom: 1000 }
 
-// Landmarks along the strip, each centred on x. Those with `model` are 3D and stand on their own patch of land, given as
-// left, right, back and front in units of 100, with its middle `z` behind the plane of flight. The others are still flat drawings.
-export type Landmark = { file: string; x: number; model?: true; z?: number; patch?: [number, number, number, number] }
+// Landmarks along the strip, each centred on x and standing on its own patch of land, which is given as left, right, back and
+// front in units of 100, with its middle `z` behind the plane of flight. `path` is where its path meets the road.
+export type Landmark = { file: string; x: number; z: number; patch: [number, number, number, number]; path: number }
 export const art: Landmark[] = [
-  { file: 'castle', x: 2950, model: true, z: -2.8, patch: [-11.34, 11.34, -13.86, 2.86] },
-  { file: 'grounds', x: 5150 },
-  { file: 'sanctuary', x: 7250 },
-  { file: 'tavern', x: 9350 },
-  { file: 'woods-beacon', x: 11200 },
-  { file: 'woods-board', x: 12200 },
-  { file: 'woods-tree', x: 13200 },
-  { file: 'tower', x: 14900 },
+  { file: 'castle', x: 2950, z: -2.8, patch: [-11.34, 11.34, -13.86, 2.86], path: -5.04 },
+  { file: 'grounds', x: 5150, z: -2.8, patch: [-9.4, 9.4, -11, 2.86], path: 0.55 },
+  { file: 'sanctuary', x: 7250, z: -2.8, patch: [-9.4, 9.4, -11, 2.86], path: -0.7 },
+  { file: 'tavern', x: 9350, z: -2.8, patch: [-9.4, 9.4, -11, 2.86], path: 1.2 },
+  { file: 'woods-beacon', x: 11200, z: -2.8, patch: [-5, 5, -9.5, 2.86], path: -0.7 },
+  { file: 'woods-board', x: 12200, z: -2.8, patch: [-5, 5, -9.5, 2.86], path: 0.7 },
+  { file: 'woods-tree', x: 13200, z: -2.8, patch: [-5, 5, -9.5, 2.86], path: 0.5 },
+  { file: 'tower', x: 14900, z: -2.8, patch: [-9.4, 9.4, -11, 2.86], path: -1.2 },
 ]
 
 // Where the dragon can land. The id is also the URL hash.

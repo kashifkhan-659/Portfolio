@@ -102,7 +102,7 @@ export const room: Room = {
         if (!calm) gsap.fromTo(button, { rotation: -4 }, { rotation: 0, duration: 0.7, ease: 'elastic.out(1.2, 0.3)', transformOrigin: '50% 100%' })
       }
       if (what === 'hall') go('raasta')
-      if (what === 'pot') { play('pop'); say('<p><b>What’s cooking: this portfolio.</b> TypeScript, Vite, PixiJS and GSAP, stirred slowly.</p>') }
+      if (what === 'pot') { play('pop'); say('<p><b>What’s cooking: this portfolio.</b> TypeScript, three.js, Blender and GSAP, stirred slowly.</p>') }
       if (what === 'mirror') {
         play('reveal')
         say('<p>The dragon looks back at you.</p>')

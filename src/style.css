@@ -81,15 +81,13 @@ button:active, .actions a:active { translate: 0 3px; box-shadow: 0 1px 0 rgb(43 
   background: #2A3158;
   color: var(--parchment);
 }
-.scene, .scene svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.scene .cliff { top: auto; height: min(62svh, 88vw); }
-/* On a phone held sideways, keep the bright horizon below the headline. */
-@media (max-height: 500px) { .scene .sky { height: 130%; } }
-.eye-open, .breath { transform-box: fill-box; } /* only the parts moved by CSS; the roar sets its own turning points */
-.eye-open { transform-origin: 50% 50%; transform: scaleY(0); transition: transform .3s cubic-bezier(.2, .7, .2, 1); }
-:is(.watching, .awake) .eye-open { transform: none; }
-:is(.watching, .awake) .eye-closed { visibility: hidden; }
-.roar { visibility: hidden; }
+.scene { position: absolute; inset: 0; container-type: size; }
+.scene canvas { position: absolute; inset: 0; display: block; animation: appear .35s; }
+@keyframes appear { from { opacity: 0; } }
+/* A still of the 3D scene, shown until the real one is ready. Both are placed around the dragon, see frame() in scenes/opening.ts:
+   --unit is 100 of the game's units, and the picture is 12.8 by 6.4 of them, or 4.4 by 10 on tall screens. */
+.scene img { --unit: min(100cqh / 4.6, 100cqw / 7.4); position: absolute; top: calc(69cqh - 4.2 * var(--unit)); left: calc(70cqw - 8.96 * var(--unit)); width: calc(12.8 * var(--unit)); max-width: none; }
+.awake :is(.title > :not(.actions, #wake-note), #wake) { visibility: hidden; opacity: 0; transition: opacity .35s, visibility 0s .35s; }
 
 .title { position: relative; padding: clamp(24px, 8svh, 88px) var(--gutter) 0; }
 h1 { margin-left: -.035em; font-size: min(8.6vw, 17svh); line-height: .95; max-width: 6.5em; }
@@ -108,6 +106,7 @@ main {
   background: var(--parchment);
   scroll-margin-top: calc(-1 * var(--hill));
 }
+.awake main { translate: 0 var(--hill); } /* out of the picture, so nothing jumps when the flight begins */
 .intro, .row { margin-inline: var(--gutter); }
 .intro {
   display: flex;
@@ -155,6 +154,11 @@ dd { line-height: 1.35; }
 /* Not the heading face: its 0 looks like an o, which matters in an address. */
 .email { margin-block: .75rem 1.25rem; font-size: min(6.2vw, 5rem); font-variant-numeric: lining-nums; line-height: 1.2; }
 
+/* On a phone held sideways, keep the headline above the mountains. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .title { padding-top: 16px; }
+  .headline { margin-top: .3em; }
+}
 @media (min-width: 1000px) {
   dl { grid-template-columns: repeat(3, 1fr); }
 }
@@ -162,15 +166,12 @@ dd { line-height: 1.35; }
   .row { grid-template-columns: 1fr; }
 }
 @media (orientation: portrait) {
+  .scene img { --unit: 100cqw / 4.1; top: calc(74cqh - 7 * var(--unit)); left: calc(50cqw - 2.2 * var(--unit)); width: calc(4.4 * var(--unit)); }
   h1 { font-size: 15.5vw; }
   .title { padding-top: max(72px, 8svh); } /* clear of the sound button */
 }
 @media (prefers-reduced-motion: no-preference) {
-  .breath { transform-origin: 50% 100%; animation: breathe 4s ease-in-out infinite; }
-  .sleeper-head { animation: nod 4s ease-in-out infinite; }
-  .awake :is(.breath, .sleeper-head) { animation: none; }
-  @keyframes breathe { 45% { transform: scale(1.006, 1.03); } }
-  @keyframes nod { 50% { transform: translateY(-2.5px); } }
+  main { transition: translate .5s cubic-bezier(.3, 0, .3, 1); }
   html { scroll-behavior: smooth; }
   main a { transition: background-size .18s cubic-bezier(.2, .7, .2, 1); }
 }
