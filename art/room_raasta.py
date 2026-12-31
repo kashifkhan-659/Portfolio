@@ -81,11 +81,13 @@ if __name__ == '__main__':
     for i in range(20):
         for s in (-1, 1):
             b.box(s * .94, -6.6 + i * .57, 0, .10, .22, .027, GOLD, turn=45, pen=[])
-    # the stand
-    b.lathe(0, 0, [(.62, 0, WOOD), (.62, .08, WOOD), (.5, .10, '#8F5A4A'), (.46, .17, '#8F5A4A'), (.12, .24, '#8F5A4A'), (.10, .5, WOOD), (.15, .62, '#8F5A4A'), (.09, .74, WOOD), (.09, 1.24, WOOD), (.22, 1.38, '#8F5A4A')], 24)
-    b.box(0, 0, 1.40, 1.75, .62, .1, '#8F5A4A')
-    b.box(0, -.30, 1.44, 1.75, .06, .12, WOOD)
+    # the stand, a thing of its own
+    table = Blocks(12)
+    table.lathe(0, 0, [(.62, 0, WOOD), (.62, .08, WOOD), (.5, .10, '#8F5A4A'), (.46, .17, '#8F5A4A'), (.12, .24, '#8F5A4A'), (.10, .5, WOOD), (.15, .62, '#8F5A4A'), (.09, .74, WOOD), (.09, 1.24, WOOD), (.22, 1.38, '#8F5A4A')], 24)
+    table.box(0, 0, 1.40, 1.75, .62, .1, '#8F5A4A')
+    table.box(0, -.30, 1.44, 1.75, .06, .12, WOOD)
     studio.put(b)
+    table = studio.put(table, 'stand')
     for i, x in enumerate((*[(p + q) / 2 for p, q in zip(wide, wide[1:])], wide[0] - 2.2, wide[-1] + 2.2)):
         cloth = banner(x, 3.42, 8.9, 3.6, .95, i * 1.7)
         cloth.data.materials.append(studio.skin('cloth'))
@@ -122,7 +124,7 @@ if __name__ == '__main__':
             [(side * .22, 0, 1.36), (side * .44, -.06, 1.12), (side * .66, -.10, 1.34)],
             [(-side * .22, 0, 1.36), (-side * .36, -.02, 1.06), (-side * .24, -.22, .92)]])
         horn_, flag = trumpet(side, (RED, GOLD, RED, GOLD)[i])
-        horn_.data.materials.append(studio.skin('shine'))
+        horn_.data.materials.append(studio.skin('metal'))
         flag.data.materials.append(studio.skin('cloth'))
         horn_.matrix_world = flag.matrix_world = spin
         people.append((body + other, [*one, horn_, flag]))
@@ -142,6 +144,7 @@ if __name__ == '__main__':
     if not only or only == 'back':
         studio.shoot('back', scale=1.25, samples=24, quality=74)
     if not only or only == 'people':
+        table.hide_render = True  # the inner trumpets are lowered right into it
         for i, (body, limb) in enumerate(people):
             studio.shoot(f'body-{i}', body, scale=1.7, quality=84)
             studio.shoot(f'arm-{i}', limb, scale=1.7, quality=84)

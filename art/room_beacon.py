@@ -141,7 +141,7 @@ if __name__ == '__main__':
         studio.shoot('lit', box=(sx - 520, sy - 330, sx + 470, 800), scale=1.0, samples=24, quality=66, feather=150)
         big.hide_render = inside.hide_render = True
         flames = Blocks(6)
-        for px, py, s, c in ((0, 0, .52, '#E2502E'), (-.30, .05, .36, '#E2502E'), (.31, .05, .38, '#E2502E'), (0, -.16, .38, '#F59A3C'), (-.20, -.14, .26, '#F59A3C'), (.20, -.14, .28, '#F59A3C'), (.02, -.28, .24, '#FFE79A')):
+        for px, py, s, c in ((0, 0, .52, '#E2502E'), (-.30, .05, .36, '#E2502E'), (.31, .05, .38, '#E2502E'), (0, -.30, .38, '#F59A3C'), (-.24, -.30, .25, '#F59A3C'), (.24, -.30, .27, '#F59A3C'), (.02, -.52, .24, '#FFE79A')):
             tall = 2.5 * s
             with flames.at(fire.x, fire.y, fire.z - .05, 0, size):
                 ring = [(s * w, tall * h) for w, h in ((.55, 0), (.82, .10), (.90, .22), (.74, .42), (.46, .64), (.20, .84), (.02, 1.0))]
