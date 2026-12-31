@@ -18,7 +18,7 @@ export const room: Room = {
   prompt: 'What is UET Lahore’s merit formula? Ask the four heralds, then ask Raasta.',
   album: pictures,
   scene: `${heralds}<g id="scroll">${pictures.image('scroll')}</g>`,
-  props: `${xs.map((x, i) => `<button type="button" class="herald" data-herald="${i}" ${at(x - 82, 440, 164, 290)}><span class="sr-only">Ask herald ${i + 1}</span><b aria-hidden="true"></b></button>`).join('')}
+  props: `${xs.map((x, i) => `<button type="button" class="herald" data-herald="${i}" data-thing="#herald-${i} .body" ${at(x - 82, 440, 164, 290)}><span class="sr-only">Ask herald ${i + 1}</span><b aria-hidden="true"></b></button>`).join('')}
     <button type="button" id="ask" class="button" ${at(385, 585, 230, 84)}>Ask Raasta</button>`,
 
   enter({ stage, say, calm, play }) {

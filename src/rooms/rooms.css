@@ -8,12 +8,14 @@
 .formula b { font-size: 1.25rem; font-variant-numeric: lining-nums; }
 .badge { display: inline-block; padding: .05rem .5rem .1rem; border-radius: 3px; background: var(--moon); color: #FFF6DD; font-weight: 700; font-size: .9375rem; }
 [data-member] b { position: absolute; left: 50%; bottom: 89%; padding: .25em .5em; translate: -50% 0; border: 2px solid var(--line); border-radius: 3px 7px 4px 6px; background: var(--parchment); font: 700 clamp(.9375rem, 2.7cqw, 1.25rem)/1 'Alegreya Sans', sans-serif; font-variant-numeric: lining-nums; white-space: nowrap; }
-.stage > [data-zone]:hover { background: rgb(201 95 79 / .18); }
 .flags { margin: .2rem 0 .3rem; padding-left: 1.2rem; }
 .flags li::marker { content: '⚑  '; color: var(--roof); }
-.stage > .arcade, .stage > .arcade:hover { background: none; cursor: crosshair; touch-action: none; }
-.stage > .square { background: radial-gradient(circle, rgb(230 162 60 / .95) 0 17%, transparent 18%); border-radius: 0; }
-.stage > .square:hover { background: rgb(230 162 60 / .55); }
+.stage > .arcade { cursor: crosshair; touch-action: none; }
+/* Where the rook can go: a dot, which grows under the pointer and gets a ring from the keyboard */
+.stage > .square::before { content: ''; position: absolute; inset: 0; width: 27%; aspect-ratio: 1; margin: auto; border-radius: 50%; background: var(--gold); transition: scale .15s; }
+#game .stage > .square:focus-visible { outline: 3px solid transparent; box-shadow: none; }
+.stage > .square:focus-visible::before { scale: 1.25; box-shadow: 0 0 0 3px var(--ink), 0 0 0 6px var(--parchment); }
+@media (hover: hover) { .stage > .square:hover::before { scale: 1.35; } }
 .told a { color: inherit; font-weight: 700; text-decoration: underline 2px var(--roof); text-underline-offset: .2em; }
 #game .stage > .button { display: flex; justify-content: center; align-items: center; min-width: max-content; padding-inline: .7em; border: 2px solid var(--roof); border-radius: 3px 6px 4px 7px / 6px 3px 7px 4px; background: var(--gold); box-shadow: 0 4px 0 rgb(43 34 51 / .45); font-size: clamp(1rem, 3cqw, 1.375rem); white-space: nowrap; }
 #game .stage > .button:hover { background: #F2B85C; }
@@ -27,12 +29,9 @@
 .scroll .new { font-weight: 700; }
 .scroll .new.left { background: #F3CF87; }
 .scroll .new.right { background: #A9D8CB; }
-#game .missive { display: flex; justify-content: center; align-items: center; isolation: isolate; font: 400 clamp(1.0625rem, 3.9cqw, 2.25rem)/1 'IM Fell English', Georgia, serif; text-decoration: none; }
-#game .missive:hover { background: none; }
-#game .missive:hover > img { filter: brightness(1.12) saturate(1.5); }
+#game .missive { display: flex; box-shadow: none; translate: none; justify-content: center; align-items: center; isolation: isolate; font: 400 clamp(1.0625rem, 3.9cqw, 2.25rem)/1 'IM Fell English', Georgia, serif; text-decoration: none; }
 .jar .tag { position: absolute; inset: 40% 9% 9%; display: flex; flex-direction: column; justify-content: center; border-radius: 3px; background: var(--parchment); text-align: center; }
 .jar b { font: 700 clamp(.75rem, 1.62cqw, 1.25rem)/1.05 'Alegreya Sans', sans-serif; }
 .jar small { margin-top: .2em; color: var(--ink-soft); font-size: clamp(.6875rem, 1.12cqw, .875rem); line-height: 1.1; }
-.stage > .jar:hover { background: none; }
-.stage > .jar:hover .tag { background: #F6D9A0; }
+@media (hover: hover) { .stage > .jar:hover .tag { background: #F6D9A0; } }
 @container (max-width: 760px) { .jar small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }

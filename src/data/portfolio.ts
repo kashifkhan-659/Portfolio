@@ -21,7 +21,6 @@ export type Project = {
 
 export const owner = {
   name: 'Muhammad Kashif Khan',
-  headline: 'Seeking a software and AI/ML internship',
   education: 'BS Computer Science, FAST-NUCES Islamabad, expected 2029',
 }
 

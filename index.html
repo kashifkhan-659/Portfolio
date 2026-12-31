@@ -3,12 +3,12 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{{name}} | {{headline}}</title>
+    <title>{{name}}</title>
     <meta name="description" content="{{summary}}" />
     <meta name="theme-color" content="#2A3158" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="{{name}}" />
-    <meta property="og:description" content="{{headline}}. {{summary}}" />
+    <meta property="og:description" content="{{summary}}" />
     <meta property="og:url" content="https://{{site}}/" />
     <meta property="og:image" content="https://{{site}}/preview.jpg" />
     <meta property="og:image:width" content="1200" />
@@ -18,7 +18,7 @@
     <link rel="icon" href="/favicon.svg" />
     <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource/im-fell-english/files/im-fell-english-latin-400-normal.woff2" />
     <link rel="stylesheet" href="/src/style.css" />
-    <noscript><style>#wake, #copy-email, #sound { display: none }</style></noscript>
+    <noscript><style>#wake, .copy-email, #sound { display: none }</style></noscript>
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
@@ -31,7 +31,6 @@
       </div>
       <div class="title">
         <h1>{{name}}</h1>
-        <p class="headline">{{headline}}</p>
         <p class="actions">
           <button type="button" id="wake">Wake the dragon</button>
           <a href="#list">Skip the game</a>

@@ -584,6 +584,13 @@ class Blocks:
         print('SHADOW triangles', len(triangles))
         return {'at': flip(np.array(self.verts)[used]) * size, 'faces': triangles.astype(np.uint16)}
 
+    def pick(self, name, start, end, inside=True):
+        """The faces added between two moments (`len(b.faces)`) as a thing of its own, or all the others."""
+        faces = [f for i, f in enumerate(self.faces) if (start <= i < end) == inside]
+        used = np.unique(np.concatenate([np.array(f) for f in faces]))
+        rank = dict(zip(used.tolist(), range(len(used))))
+        return add(name, [self.verts[i] for i in used], [[rank[i] for i in f] for f in faces])
+
     def mesh(self, name):
         self._lay_stones()
         made = add(name, self.verts, self.faces)

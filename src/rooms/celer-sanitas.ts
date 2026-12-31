@@ -23,8 +23,8 @@ export const room: Room = {
   scene: `${Object.keys(zones).map((id) => `<g id="zone-${id}" opacity="0">${pictures.image(`zone-${id}`)}</g>`).join('')}
     <g id="note" opacity="0"><path fill="#C9B384" d="M407 384h56v70h-56z"/><path fill="#FBF4E4" d="M404 380h56v70h-56z"/><path fill="#8DB9B0" d="M412 392h38v5h-38zM412 406h30v5h-30zM412 420h36v5h-36zM412 434h22v5h-22z"/></g>
     <ellipse cx="820" cy="707" rx="84" ry="13" fill="#23403C" opacity=".32"/><g id="doctor"><g class="body">${pictures.image('doctor')}</g></g>`,
-  props: Object.entries(zones).map(([id, { name, box }]) => `<button type="button" data-zone="${id}" ${onMap(box)}><span class="sr-only">${name}</span></button>`).join('')
-    + `<button type="button" data-zone="arm" tabindex="-1" aria-hidden="true" ${onMap([235, 262, 128, 224])}></button>`,
+  props: Object.keys(zones).map((id) => pictures.cut(id)).join('') + Object.entries(zones).map(([id, { name, box }]) => `<button type="button" data-zone="${id}" data-thing="#cut-${id}" ${onMap(box)}><span class="sr-only">${name}</span></button>`).join('')
+    + `<button type="button" data-zone="arm" data-thing="#cut-arm" tabindex="-1" aria-hidden="true" ${onMap([235, 262, 128, 224])}></button>`,
 
   enter({ stage, say, calm, play }) {
     const find = gsap.utils.selector(stage)

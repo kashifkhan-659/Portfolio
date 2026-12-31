@@ -23,7 +23,7 @@ export const room: Room = {
     <g id="hero"><ellipse cx="0" cy="2" rx="54" ry="9" fill="#1E0F1C" opacity=".45"/>${centred('hero', 500, 712)}</g>
     <g id="nozzle">${centred('nozzle', 550, 616)}</g>
     <g id="bursts"></g>`,
-  props: `<button type="button" class="arcade" ${at(0, 0, 1000, 760)} aria-label="Hold to pull ghosts in, let go to throw. On a keyboard: arrow keys move, hold Space to pull, let go to throw."></button>`,
+  props: `<button type="button" class="arcade" data-outline="#hero image, #nozzle image" ${at(0, 0, 1000, 760)} aria-label="Hold to pull ghosts in, let go to throw. On a keyboard: arrow keys move, hold Space to pull, let go to throw."></button>`,
 
   enter({ stage, say, calm, play }) {
     const pad = stage.querySelector<HTMLElement>('.arcade')!, bursts = stage.querySelector('#bursts')!

@@ -88,6 +88,8 @@ if __name__ == '__main__':
     b.box((x0 + P(2797, 0, y - .5)[0]) / 2, y - .42, z0, P(2797, 0, y - .5)[0] - x0 + .4, 1.0, .16, WOOD)
     jars, shells = Blocks(32), Blocks(33)
     for i in range(JARS):
+        if i in (7, 8):  # one jar in the middle, whose outline serves for all
+            one = (len(jars.faces), len(shells.faces)) if i == 7 else (*one, len(jars.faces), len(shells.faces))
         x, z = P(JAR[0] + (i % 5) * JAR[4] + 76, JAR[1] + (i // 5) * JAR[5] + 150, y - .5)
         c = GLASS[(i * 3 + i // 5 * 4) % len(GLASS)]
         jars.lathe(x, y - .5, [(.50, z + .06, c), (.57, z + .12, c), (.57, z + .92, c), (.50, z + .98, c)], 26, vary=0)
@@ -114,10 +116,12 @@ if __name__ == '__main__':
     for s, t in ((-1, .12), (1, -.1), (0, .3)):
         b.tube([(hx - .85, y - .75 + t, .24 + abs(s) * .06, .13), (hx + .85, y - .75 - t, .28 + (s == 0) * .16, .12)], '#5B4036', sides=12, count=2, pen=[])
     b.box(hx, y - .7, 3.05, .05, .05, 1.0, IRON)
+    pot = [len(b.faces)]  # without its chain, which the arch hides
     b.tube([(hx - .74, y - .75, 1.98, .035), (hx - .4, y - .75, 2.62, .035), (hx, y - .75, 2.86, .035), (hx + .4, y - .75, 2.62, .035), (hx + .74, y - .75, 1.98, .035)], IRON, sides=8, count=16, pen=[])
     b.lathe(hx, y - .75, [(.30, .84, IRON), (.62, .98, IRON), (.86, 1.36, IRON), (.80, 1.80, IRON), (.74, 1.92, IRON), (.84, 1.98, '#5A5068'), (.84, 2.06, '#5A5068'), (.74, 2.06, IRON), (.72, 2.0, '#F0A040')], 32)
     for i, (dx, dy, c) in enumerate(((-.3, 0, '#D9603A'), (.15, -.25, '#8DAA5E'), (.36, .1, '#D9603A'), (-.05, .2, '#F6D48A'), (-.42, -.25, '#8DAA5E'))):
         b.blob(hx + dx, y - .75 + dy, 2.02, .10, c, detail=2)
+    pot.append(len(b.faces))
     # copper pans above it
     pans = Blocks(34)
     for sx, k in ((2852, .32), (2938, .40), (3062, .42), (3150, .33)):
@@ -145,7 +149,9 @@ if __name__ == '__main__':
             a = math.pi / 2 - s * (.35 + i * .27)
             px, pz = mx + .95 * math.cos(a), high + 1.28 * math.sin(a)
             gold.blob(px, y - .5, pz, .085, '#F2BC5C', detail=2)
+    looking = len(b.faces)
     b.plate([*inner[::-1]][::-1], y - .28, .02, '#5B5A8A', vary=0)
+    looking = (looking, len(b.faces))
     # hanging herbs, onions and a small table
     for sx, c, k in ((2300, '#7FA05E', 1), (2560, '#9AAF62', .9), (3480, '#7FA05E', 1), (3560, '#B98AB0', .9), (3640, '#9AAF62', 1.05)):
         x = P(sx, 0, y - .9)[0]
@@ -167,6 +173,7 @@ if __name__ == '__main__':
     for w, c, z in ((1.25, GOLD, .015), (1.05, RED, .022), (.84, '#B4483E', .026)):
         b.box((left + P(980, 0, 0)[0]) / 2, -.25, 0, P(980, 0, 0)[0] - left - (1.25 - w), w, z, c, vary=0)
     # the stand with Raasta's scroll
+    stand = [len(b.faces)]
     sx, _ = P(482, 0, .9)
     b.lathe(sx, .9, [(.42, 0, DARK), (.42, .07, DARK), (.30, .12, WOOD), (.09, .2, WOOD), (.08, 1.0, WOOD), (.2, 1.12, WOOD)], 22)
     b.box(sx, .9, 1.10, 1.6, .6, .12, WOOD)
@@ -174,6 +181,7 @@ if __name__ == '__main__':
     for s in (-1, 1):
         b.tube([(sx + s * .74, .84, 1.20, .11), (sx + s * .74, .84, 1.76, .11)], '#E3CD9B', sides=18, count=2, pen=[])
     b.tube([(sx, .84, 1.47, .15), (sx, .78, 1.47, .13)], '#B8432F', sides=20, count=2, pen=[])
+    stand.append(len(b.faces))
     studio.put(b)
     studio.put(jars, 'jars', 'shine')
     glass = studio.put(shells, 'glass', 'shine')
@@ -280,4 +288,8 @@ if __name__ == '__main__':
         studio.shoot('leg-back', legs[0], scale=1.9, quality=84)
         studio.shoot('leg-front', legs[1], scale=1.9, quality=84)
         studio.shoot('cat', cat, scale=1.8, quality=84)
+    if not only or only == 'cuts':
+        frame = gold.pick('frame', 0, len(gold.faces))
+        for name, pieces in (('pot', [b.pick('pot', *pot)]), ('mirror', [frame, b.pick('looking glass', *looking)]), ('stand', [b.pick('stand', *stand)]), ('jar', [jars.pick('jar', one[0], one[2]), shells.pick('shell', one[1], one[3])])):
+            studio.outline(name, pieces)
     studio.done()

@@ -4,8 +4,7 @@ import { contact, experience, owner, projects, skills, type Project } from '../d
 
 export const esc = (text: string) => text.replace(/[&<>"]/g, (char) => `&#${char.charCodeAt(0)};`)
 
-const link = (href: string, label: string, about = '') =>
-  `<a href="${esc(href)}">${label}${about && `<span class="sr-only"> for ${esc(about)}</span>`}</a>`
+const link = (href: string, label: string, about: string) => `<a href="${esc(href)}">${label}<span class="sr-only"> for ${esc(about)}</span></a>`
 
 const entry = (p: Project) => `
   <article class="row" id="${p.id}">
@@ -20,6 +19,14 @@ const entry = (p: Project) => `
       </p>
     </div>
   </article>`
+
+/** The ways to get in touch, as three buttons in a row. The address is never written out, see copy-email.ts. */
+export const contactRow = (classes = '', more = '') => `<div class="contacts">
+      <button type="button" class="copy-email ${classes}">Copy email</button>
+      <a class="${classes}" href="${esc(contact.github)}"${more}>GitHub</a>
+      <a class="${classes}" href="${esc(contact.linkedin)}"${more}>LinkedIn</a>
+    </div>
+    <p class="copy-note sr-only" role="status"></p>`
 
 const nameOf = (id: string) => projects.find((p) => p.id === id)?.name
 
@@ -50,11 +57,5 @@ ${experience.length ? `
 
   <section id="contact">
     <h2>Contact</h2>
-    <p class="email"><a href="mailto:${esc(contact.email)}">${esc(contact.email)}</a></p>
-    <p class="links">
-      <button type="button" id="copy-email">Copy email</button>
-      ${link(contact.github, 'GitHub')}
-      ${link(contact.linkedin, 'LinkedIn')}
-    </p>
-    <p role="status" id="copy-note"></p>
+    ${contactRow()}
   </section>`

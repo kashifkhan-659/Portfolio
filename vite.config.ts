@@ -13,7 +13,6 @@ export default defineConfig({
           // Link previews need a full address. Vercel sets this during its builds; the fallback is for local ones.
           site: process.env.VERCEL_PROJECT_PRODUCTION_URL ?? 'localhost:4173',
           name: esc(owner.name),
-          headline: esc(owner.headline),
           summary: esc(`${owner.education}. Projects: ${projects.map((p) => p.name).join(', ')}.`),
           plainList: plainList(),
         }

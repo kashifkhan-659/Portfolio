@@ -17,7 +17,7 @@ export const room: Room = {
     <path id="beam" fill="#8FE0C8" opacity="0" d="M${eyeX} ${eyeY - 8}L${eyeX - 78} ${eyeY + 14}v34L${eyeX} ${eyeY + 8}Z"/>
     <circle id="lamp-glow" cx="${lampX}" cy="${lampY}" r="44" fill="#97917F" opacity="0"/><path fill="#59606E" d="M${lampX - 12} ${lampY + 9}h24v5h-24z"/><circle id="lamp" cx="${lampX}" cy="${lampY}" r="11" fill="#97917F"/><circle cx="${lampX - 3.5}" cy="${lampY - 4}" r="3" fill="#FFFFFF" opacity=".6"/>
     <g id="keeper"><g class="body">${shadow(614, 701, 54)}${pictures.image('keeper')}<g class="arm">${pictures.image('keeper-arm')}</g></g></g>`,
-  props: members.map((m) => `<button type="button" data-member="${m.id}" ${at(m.x - 62, 452, 124, 268)}><b>ID ${m.id}</b><span class="sr-only">: send this member to the gate</span></button>`).join(''),
+  props: members.map((m) => `<button type="button" data-member="${m.id}" data-thing="#member-${m.id} image" ${at(m.x - 62, 452, 124, 268)}><b>ID ${m.id}</b><span class="sr-only">: send this member to the gate</span></button>`).join(''),
 
   enter({ stage, say, calm, play }) {
     const find = gsap.utils.selector(stage), t = calm ? 0.01 : 1

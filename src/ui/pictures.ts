@@ -17,6 +17,8 @@ export const album = (room: string, places: Places) => {
     all: Object.entries(files).filter(([path]) => path.includes(`/${room}/`)).map(([, src]) => src),
     /** A picture as part of an SVG drawing, in its own place unless moved by `dx` and `dy`. */
     image: (name: string, dx = 0, dy = 0) => { const [x, y, w, h] = box(name); return `<image href="${url(name)}" x="${x + dx}" y="${y + dy}" width="${w}" height="${h}"/>` },
+    /** The outline of something in the background, unseen until a hotspot lights it up. `dx` and `dy` use it for a twin elsewhere. */
+    cut: (name: string, id = name, dx = 0, dy = 0) => { const [x, y, w] = box('cut-' + name); return `<img class="cut" id="cut-${id}" src="${url('cut-' + name)}" alt="" style="left:${(x + dx) / 10}%;top:${(y + dy) / 7.6}%;width:${w / 10}%">` },
     /** A spot as x and y. */
     spot: (name: string) => box(name).join(' '),
   }

@@ -26,8 +26,9 @@ if __name__ == '__main__':
             x = (sx - studio.middle) / 100 / k
             if studio.spot((x, y, at(x, y)))[1] <= sy:
                 return x, float(y), k
-    b, lanterns = Blocks(18), []
+    b, lanterns, homes = Blocks(18), [], []
     for sx, sy, k in HOMES:
+        homes.append([len(b.faces)])
         x, y, shrink = ground_at(sx - 8 * k, sy)
         with b.at(x, y, at(x, y) - .05, b.rng.uniform(-6, 6), .82 * k / shrink):
             woods.hut(b, 0, 0, 0, 0, 1)
@@ -42,6 +43,7 @@ if __name__ == '__main__':
             for q in (-1, 1):
                 b.box(lx + p * .11 * size, ly + q * .11 * size, z, .035 * size, .035 * size, .45 * size, '#3A4A4A', pen=[])
         lanterns.append((lx, ly, z + .22 * size, size))
+        homes[-1].append(len(b.faces))
     # the tower
     tx, ty, shrink = ground_at(800, 646)
     size = 3.0 / 3.75 / shrink * 1.02
@@ -149,4 +151,7 @@ if __name__ == '__main__':
         flames = round_off(flames.mesh('flames'))
         flames.data.materials.append(studio.skin('sky'))
         studio.shoot('fire', [flames], scale=1.6, quality=84)
+    if not only or only == 'cuts':
+        for i, home in enumerate(homes):
+            studio.outline(f'home-{i}', [b.pick('home', *home), glass[i][0]], [b.pick('the rest', *home, inside=False)])
     studio.done()

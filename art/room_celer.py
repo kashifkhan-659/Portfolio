@@ -170,4 +170,16 @@ if __name__ == '__main__':
             box = [min(FOOT[0] + (x - 1.35 * w - FOOT[0]) * SMALL for x, y, w, h in ZONES[zone]), min(FOOT[1] + (y - 1.3 * h - FOOT[1]) * SMALL for x, y, w, h in ZONES[zone]),
                    max(FOOT[0] + (x + 1.35 * w - FOOT[0]) * SMALL for x, y, w, h in ZONES[zone]), max(FOOT[1] + (y + 1.3 * h - FOOT[1]) * SMALL for x, y, w, h in ZONES[zone])]
             studio.shoot(f'zone-{zone}', [dolls[zone], *([face] if zone == 'head' else [])], box, scale=1.5, quality=82, feather=14)
+    if not only or only == 'cuts':  # each part of the doll
+        p, _ = corners(first)
+        quads = [tuple(f.vertices) for f in first.data.polygons]
+        middle, side = np.array([p[list(f)].mean(0) for f in quads]), on(432, 0)[0]
+        x, z = np.abs(middle[:, 0] - side), middle[:, 2]
+        neck, waist, hem = on(0, 236)[1], on(0, 358)[1], on(0, 474)[1]
+        sleeve = (x > .60) & (z < neck) & (z > on(0, 520)[1])
+        for name, those in (('head', z >= neck), ('arm', sleeve), ('chest', ~sleeve & (z < neck) & (z >= waist)), ('stomach', ~sleeve & (z < waist) & (z >= hem)), ('leg', ~sleeve & (z < hem))):
+            faces = [f for f, yes in zip(quads, those) if yes]
+            used = sorted({i for f in faces for i in f})
+            rank = {i: n for n, i in enumerate(used)}
+            studio.outline(name, [add(name, p[used], [[rank[i] for i in f] for f in faces])])
     studio.done()

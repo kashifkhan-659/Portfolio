@@ -46,7 +46,7 @@ main a:hover { background-size: 100% 100%; color: var(--ink); }
 .opening :focus-visible, #contact :focus-visible { outline-color: var(--parchment); }
 main:focus { outline: 0; }
 
-button, .actions a {
+button, :is(.actions, .contacts) a {
   display: inline-flex;
   align-items: center;
   min-height: 52px;
@@ -60,8 +60,8 @@ button, .actions a {
   text-decoration: none;
   cursor: pointer;
 }
-button:hover, .actions a:hover { background: #FFF6DD; }
-button:active, .actions a:active { translate: 0 3px; box-shadow: 0 1px 0 rgb(43 34 51 / .45); }
+button:hover, :is(.actions, .contacts) a:hover { background: #FFF6DD; }
+button:active, :is(.actions, .contacts) a:active { translate: 0 3px; box-shadow: 0 1px 0 rgb(43 34 51 / .45); }
 
 .sr-only {
   position: absolute;
@@ -91,11 +91,10 @@ button:active, .actions a:active { translate: 0 3px; box-shadow: 0 1px 0 rgb(43 
 
 .title { position: relative; padding: clamp(24px, 8svh, 88px) var(--gutter) 0; }
 h1 { margin-left: -.035em; font-size: min(8.6vw, 17svh); line-height: .95; max-width: 6.5em; }
-.headline { margin-top: .8em; font-size: clamp(1.25rem, 1.8vw, 1.75rem); line-height: 1.3; }
-.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 1.5rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: clamp(1.5rem, 5svh, 3rem); }
 #sound { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); min-height: 44px; padding: 0 1rem; font-size: 1.0625rem; }
-#wake { background: var(--gold); }
-#wake:hover { background: #F2B85C; }
+#wake, .copy-email { background: var(--gold); }
+#wake:hover, .copy-email:hover { background: #F2B85C; }
 #wake-note:not(:empty) { width: fit-content; max-width: 25em; margin-top: 1.25rem; padding: .7rem 1rem; border-radius: 4px 7px 3px 6px; background: var(--parchment); color: var(--ink); line-height: 1.35; }
 
 /* Plain list */
@@ -118,7 +117,7 @@ main {
 }
 .intro p { font: 1.5rem/1.25 'IM Fell English', Georgia, serif; }
 .intro nav { display: flex; gap: 1.5rem; }
-.intro nav a, .links a, .email a { display: inline-flex; align-items: center; min-height: 44px; }
+.intro nav a, .links a { display: inline-flex; align-items: center; min-height: 44px; }
 
 .row {
   display: grid;
@@ -149,15 +148,18 @@ dd { line-height: 1.35; }
   background: var(--moon);
   color: var(--parchment);
 }
-#contact a { text-decoration-color: var(--gold); }
 #contact h2 { font-size: clamp(2.375rem, 4.4vw, 4rem); }
-/* Not the heading face: its 0 looks like an o, which matters in an address. */
-.email { margin-block: .75rem 1.25rem; font-size: min(6.2vw, 5rem); font-variant-numeric: lining-nums; line-height: 1.2; }
+/* Three buttons of the same width, also on the narrowest phone */
+.contacts { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 12px; max-width: 36rem; }
+#contact .contacts { margin-top: 1.5rem; }
+.contacts > :is(button, a) { justify-content: center; margin: 0; padding-inline: .25rem; font-size: clamp(.9375rem, 4.3vw, 1.1875rem); white-space: nowrap; }
+.copy-note:not(.sr-only, :empty) { margin-top: 1rem; overflow-wrap: anywhere; }
+.copy-note b { font-variant-numeric: lining-nums; user-select: all; -webkit-user-select: all; }
 
-/* On a phone held sideways, keep the headline above the mountains. */
-@media (max-height: 500px) and (orientation: landscape) {
-  .title { padding-top: 16px; }
-  .headline { margin-top: .3em; }
+@media (min-width: 761px) {
+  #contact { display: grid; grid-template-columns: 5fr 7fr; align-items: center; column-gap: 4vw; }
+  #contact .contacts { margin-top: 0; }
+  #contact .copy-note { grid-column: 2; }
 }
 @media (min-width: 1000px) {
   dl { grid-template-columns: repeat(3, 1fr); }

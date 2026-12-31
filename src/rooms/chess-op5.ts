@@ -16,7 +16,7 @@ export const room: Room = {
   prompt: 'White to move. One rook move ends the game. Can you find it?',
   album: pictures,
   scene: `${shadow('g8')}<g id="king-g8">${pictures.image('king')}</g><g id="rook-e5">${shadow('e5')}${pictures.image('rook')}</g>`,
-  props: `<button type="button" id="rook" ${at(...spot('e5'), SIZE, SIZE)} aria-label="White rook on e5. Choose it to see its moves."></button>${moves.map((m) => `<button type="button" class="square" data-to="${m}" hidden ${at(...spot(m), SIZE, SIZE)} aria-label="Rook to ${m}"></button>`).join('')}`,
+  props: `<button type="button" id="rook" data-thing="#rook-e5 image" ${at(...spot('e5'), SIZE, SIZE)} aria-label="White rook on e5. Choose it to see its moves."></button>${moves.map((m) => `<button type="button" class="square" data-to="${m}" hidden ${at(...spot(m), SIZE, SIZE)} aria-label="Rook to ${m}"></button>`).join('')}`,
 
   enter({ stage, say, calm, play }) {
     const find = gsap.utils.selector(stage), rook = stage.querySelector<HTMLElement>('#rook')!, targets = [...stage.querySelectorAll<HTMLElement>('.square')]

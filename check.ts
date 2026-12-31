@@ -22,7 +22,8 @@ for (const s of skills) {
   assert(html.includes(`<dt>${esc(s.name)}</dt>`), `missing skill: ${s.name}`)
   for (const id of s.usedIn) assert(projects.some((p) => p.id === id), `${s.name} points to a hidden project: ${id}`)
 }
-for (const text of [owner.education, ...Object.values(contact)]) assert(html.includes(esc(text)), `missing: ${text}`)
+for (const text of [owner.education, contact.github, contact.linkedin]) assert(html.includes(esc(text)), `missing: ${text}`)
+assert(!html.includes(contact.email), 'the email address is copied by a button, not written on the page')
 
 assert.doesNotMatch(source, /\d(?:[\s().-]*\d){9,}/, 'this looks like a phone number')
 // Extra rules that stay on this computer, if there are any: [pattern, reason] pairs

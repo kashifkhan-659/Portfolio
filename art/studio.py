@@ -211,6 +211,30 @@ class Studio:
             self.places['ground'] = ['#%02x%02x%02x' % tuple(int(v * 255 + .5) for v in rows[part].mean((0, 1))) for part in (slice(-4, None), slice(0, 4))]
         print('PICTURE %s %dx%d %d kB' % (name, w, h, os.path.getsize(s.render.filepath) / 1024))
 
+    def outline(self, name, pieces, front=(), scale=1.25, pad=10):
+        """The exact shape of something in the background, in plain parchment white. The page lays it over the thing to
+        brighten it, and draws the outline for the keyboard from it. `front` is what may stand in front of it."""
+        s, everything = bpy.context.scene, [o for o in bpy.data.objects if o.type in ('MESH', 'CURVE')]
+        before = [(o, o.hide_render) for o in everything]
+        for o in everything:
+            o.hide_render = o not in pieces and o not in front
+            o.is_holdout = o in front
+        self.shoot('cut-' + name, [*pieces], scale=scale, samples=24, pad=pad)
+        path, (left, top, w, h) = s.render.filepath, self.places['cut-' + name]
+        for o, off in before:
+            o.hide_render, o.is_holdout = off, False
+        made = bpy.data.images.load(path)
+        px = np.empty(made.size[0] * made.size[1] * 4, np.float32)
+        made.pixels.foreach_get(px)
+        px = px.reshape(-1, 4)
+        px[:, :3] = (1, .965, .867)
+        plain = bpy.data.images.new('plain', *made.size, alpha=True)
+        plain.alpha_mode = 'STRAIGHT'
+        plain.pixels.foreach_set(px.ravel())
+        plain.filepath_raw, plain.file_format = path, 'WEBP'
+        plain.save(quality=60)
+        print('OUTLINE %s %d kB' % (name, os.path.getsize(path) / 1024))
+
     def done(self):
         old = os.path.join(self.folder, 'places.json')
         if os.environ.get('ONLY') and os.path.exists(old):  # keep what was not made again

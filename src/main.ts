@@ -1,3 +1,5 @@
+import { copiesEmail } from './ui/copy-email.ts'
+
 const $ = (id: string) => document.getElementById(id)!
 
 let game: ReturnType<typeof load> | undefined
@@ -64,12 +66,4 @@ $('wake').addEventListener('click', async () => {
 // A link such as #raasta opens that place in the game. Without the game, the browser shows its list entry.
 if (visiting) (game = load()).then((made) => made.visit(linked as Parameters<typeof made.visit>[0])).catch(console.warn)
 
-$('copy-email').addEventListener('click', async () => {
-  const email = document.querySelector('.email')!.textContent!
-  try {
-    await navigator.clipboard.writeText(email)
-    $('copy-note').textContent = 'Email copied.'
-  } catch {
-    $('copy-note').textContent = `Copying is blocked in this browser. The address is ${email}`
-  }
-})
+copiesEmail(document.querySelector('#contact .copy-email')!, document.querySelector('#contact .copy-note')!)

@@ -15,7 +15,7 @@ export const room: Room = {
   scene: `<g id="lit" opacity="0">${pictures.image('lit')}</g>${huts.map((_, i) => `<g class="alarm" id="alarm-${i}" opacity="0">${pictures.image(`alarm-${i}`)}</g>`).join('')}
     <g id="fire">${pictures.image('fire')}</g>
     <g id="rain" fill="none" stroke="#C4D8DA" stroke-width="2" stroke-linecap="round" opacity=".32">${[0, 1].map((n) => `<path d="${Array.from({ length: 90 }, (_, i) => `M${((i * 397 + n * 200) % 3200) - 1100} ${((i * 233 + n * 90) % 1500) - 700}l-11 48`).join('')}"/>`).join('')}</g>`,
-  props: huts.map(([x, y, k], i) => `<button type="button" data-home="${i}" ${at(x - 72 * k, y - 150 * k, 180 * k, 166 * k)}><span class="sr-only">Report from home ${i + 1}</span></button>`).join('')
+  props: huts.map((_, i) => pictures.cut(`home-${i}`)).join('') + huts.map(([x, y, k], i) => `<button type="button" data-home="${i}" data-thing="#cut-home-${i}" ${at(x - 72 * k, y - 150 * k, 180 * k, 166 * k)}><span class="sr-only">Report from home ${i + 1}</span></button>`).join('')
     + `<button type="button" id="douse" class="button" hidden ${at(690, 640, 230, 78)}>Start again</button>`,
 
   enter({ stage, say, calm, play }) {
